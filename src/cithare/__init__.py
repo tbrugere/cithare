@@ -10,10 +10,10 @@ from pathlib import Path
 import cairo
 
 from cithare import config
-from cithare.instrument import Sheet
+from cithare.layout.instrument import Sheet
 from cithare.layout.render import draw_sheet
+from cithare.layout.units import to_pt
 from cithare.model import Pitch
-from cithare.units import to_pt
 
 
 def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:

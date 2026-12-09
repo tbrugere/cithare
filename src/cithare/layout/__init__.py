@@ -6,8 +6,8 @@ The algorithm itself (greedy, see docs/layout.md) is still to write.
 from dataclasses import dataclass
 
 from cithare.glyphs.symbols import Symbol
+from cithare.layout.units import Length
 from cithare.model import Event
-from cithare.units import Length
 
 
 @dataclass(frozen=True)

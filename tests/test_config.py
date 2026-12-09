@@ -4,9 +4,9 @@ import pytest
 
 from cithare import config
 from cithare.config import Config, ConfigError
-from cithare.instrument import Instrument, Page
+from cithare.layout.instrument import Instrument, Page
+from cithare.layout.units import to_mm
 from cithare.model import Pitch
-from cithare.units import to_mm
 
 
 def test_empty_is_defaults() -> None:

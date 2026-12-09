@@ -25,9 +25,9 @@ from typing import Any
 import pint
 import yaml
 
-from cithare.instrument import Instrument, Page
+from cithare.layout.instrument import Instrument, Page
+from cithare.layout.units import ureg
 from cithare.model import Pitch
-from cithare.units import ureg
 
 
 class ConfigError(ValueError):

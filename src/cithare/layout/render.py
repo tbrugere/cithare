@@ -6,8 +6,8 @@ test of the geometry until notes are laid out.
 
 import cairo
 
-from cithare.instrument import Sheet
-from cithare.units import to_pt
+from cithare.layout.instrument import Sheet
+from cithare.layout.units import to_pt
 
 
 def draw_sheet[S: cairo.Surface](cr: cairo.Context[S], sheet: Sheet) -> None:

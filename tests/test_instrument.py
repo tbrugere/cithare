@@ -2,9 +2,9 @@ from dataclasses import replace
 
 import pytest
 
-from cithare.instrument import Instrument, Sheet
+from cithare.layout.instrument import Instrument, Sheet
+from cithare.layout.units import Q_, degree, mm, to_mm, to_pt
 from cithare.model import Pitch
-from cithare.units import Q_, degree, mm, to_mm, to_pt
 
 SHEET = Sheet()
 C4, D4, DS4 = Pitch.parse("C4"), Pitch.parse("D4"), Pitch.parse("D#4")
