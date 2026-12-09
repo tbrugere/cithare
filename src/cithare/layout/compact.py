@@ -311,6 +311,13 @@ class _Compactor:
             self._blocked_by[i] = self._blockers
         return moved
 
+    def first_below(self, bottom: float) -> int | None:
+        """First event with a box below `bottom`, if any."""
+        for i, rects in enumerate(self.rects):
+            if max(r.bottom for r in rects) > bottom:
+                return i
+        return None
+
     def forget_blockers(self) -> None:
         """Retry everything, e.g. when the move limit changes."""
         self._blocked_by = [None] * len(self.xs)
@@ -520,6 +527,7 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
     compactor = _Compactor(sheet, style, xs, options)
     compactor.block_ends = _block_ends(score, style.phrase)
     compactor.start()
+    page_bottom = to_mm(sheet.page.height) - to_mm(style.footer)
     deadline = time.monotonic() + style.time_limit
     hard_rise = compactor.max_rise
     approach = -to_mm(style.approach_drop)
@@ -530,22 +538,25 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
         (_mm_or_none(style.max_move), hard_rise),
         (None, hard_rise),
     ]
+    # Compacting further than the page is pointless, and space helps
+    # reading: stop as soon as everything fits.
+    fits = compactor.first_below(page_bottom) is None
     for max_move, max_rise in phases:
+        if fits:
+            break
         compactor.max_move, compactor.max_rise = max_move, max_rise
         compactor.forget_blockers()
-        while time.monotonic() < deadline and compactor.sweep():
-            pass
+        while not fits and time.monotonic() < deadline and compactor.sweep():
+            fits = compactor.first_below(page_bottom) is None
     if time.monotonic() >= deadline:
         log.info("layout: time limit reached, keeping the current layout")
 
-    bottom = to_mm(sheet.page.height) - to_mm(style.footer)
-    for i, rects in enumerate(compactor.rects):
-        if max(r.bottom for r in rects) > bottom:
-            event = score.melody[i]
-            raise LayoutError(
-                f"event {i + 1} of {len(score.melody)} ({_describe(event)}) "
-                "does not fit on the page"
-            )
+    i = compactor.first_below(page_bottom)
+    if i is not None:
+        raise LayoutError(
+            f"event {i + 1} of {len(score.melody)} ({_describe(score.melody[i])}) "
+            "does not fit on the page"
+        )
 
     placed: list[Placed] = []
     chord_labels: list[ChordLabel] = []

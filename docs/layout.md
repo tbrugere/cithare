@@ -183,6 +183,16 @@ nettement moins bon (4,4 mm au-dessus : 953 mm ; 22 mm : 1 244), un
 escalier descendant serré est le meilleur (865 mm, contre 878 sans cette
 phase), et le plus rapide.
 
+**Arrêt dès que ça rentre** (demande de l'utilisateur). Compacter plus que
+la page ne sert à rien, et l'espace aide la lecture : on vérifie après le
+départ, puis après chaque passe, et on s'arrête dès que tout tient
+au-dessus du bandeau. Un court morceau reste donc l'escalier de départ ;
+un long est tassé en haut et reste aéré en bas (l'escalier du trajet).
+Essayé avant : chercher par dichotomie la plus grande marge autour des
+boîtes qui tient encore ; ça remplissait la page de façon uniforme mais
+coûtait jusqu'à 6 mises en page (6 s), et la marge n'est pas forcément le
+bon levier de lisibilité.
+
 **Blocs** (idée de l'utilisateur). Quand plus aucune note ne bouge seule,
 on essaie de remonter d'un seul tenant, depuis chaque début de mesure :
 tout jusqu'à la fin, sinon la phrase (`Style.phrase`, 4 mesures : les
