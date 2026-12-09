@@ -5,10 +5,10 @@ import pytest
 from cithare import symbols
 from cithare.durations import NoteValue
 from cithare.model import (
+    EVENT_TYPES,
     Chord,
     ChordChange,
     ChordKind,
-    Event,
     Free,
     Note,
     OnString,
@@ -34,14 +34,12 @@ def test_names() -> None:
     assert Chord(PitchClass(Step.D), ChordKind.MINOR).symbol == "Dm"
 
 
-def test_every_event_implements_the_protocol() -> None:
-    """ty catches a missing method statically; at run time a missing
-    protocol method silently returns None, so check here too."""
-    subclasses = Event.__subclasses__()
-    assert {Note, Rest} <= set(subclasses)
-    for cls in subclasses:
-        for name in ("glyph_options", "constraint"):
-            assert getattr(cls, name) is not getattr(Event, name), (cls, name)
+def test_event_types_registered() -> None:
+    assert [Note, Rest] == EVENT_TYPES
+
+
+def test_events_are_hashable_values() -> None:
+    assert len({Rest(Fraction(1)), Rest(Fraction(1))}) == 1
 
 
 def test_glyph_options() -> None:

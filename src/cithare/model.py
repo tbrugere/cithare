@@ -98,13 +98,15 @@ position with the sheet's geometry."""
 class Event(Protocol):
     """Something that takes time in the melody.
 
-    Subclass it explicitly. ty reports any concrete subclass that misses a
-    method; tests/test_model.py checks the same at run time.
+    Do not subclass it: decorate concrete event classes with `@isevent`,
+    which makes ty check them against this protocol where they are defined.
     """
 
-    duration: Fraction
-    """In quarter notes; must be writable as a single note (see
-    `cithare.durations.written_value`): longer notes are tied."""
+    @property
+    def duration(self) -> Fraction:
+        """In quarter notes; must be writable as a single note (see
+        `cithare.durations.written_value`): longer notes are tied."""
+        ...
 
     def glyph_options(self) -> Sequence[Symbol]:
         """Symbols this event may be drawn with, preferred first. Never
@@ -116,14 +118,30 @@ class Event(Protocol):
         ...
 
 
+EVENT_TYPES: list[type[Event]] = []
+"""Every class decorated with `@isevent`, in definition order."""
+
+
+def isevent[T: type[Event]](klass: T) -> T:
+    """Mark `klass` as an event type: ty checks that it satisfies `Event`,
+    and it is recorded in `EVENT_TYPES`.
+
+    Not inheriting from the protocol keeps it out of the MRO, so a
+    dataclass field can implement its read-only `duration` property.
+    """
+    EVENT_TYPES.append(klass)
+    return klass
+
+
 def _check_duration(duration: Fraction) -> None:
     if duration <= 0:
         raise ValueError(f"non-positive duration {duration}")
     written_value(duration)  # raises if it needs a tie
 
 
-@dataclass
-class Note(Event):
+@isevent
+@dataclass(frozen=True)
+class Note:
     duration: Fraction
     pitch: Pitch
     tied_to_next: bool = False
@@ -140,8 +158,9 @@ class Note(Event):
         return OnString(self.pitch)
 
 
-@dataclass
-class Rest(Event):
+@isevent
+@dataclass(frozen=True)
+class Rest:
     duration: Fraction
 
     def __post_init__(self) -> None:

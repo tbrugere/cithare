@@ -38,8 +38,9 @@ Python pour les raisons suivantes :
 ## Conventions
 
 - **Modèle d'événements** (`cithare.model`) : `Event` est un `Protocol`
-  dont on hérite explicitement (pas d'ABC). `Note` et `Rest` sont des
-  dataclasses.
+  (pas d'ABC). `Note` et `Rest` sont des dataclasses figées marquées
+  `@isevent`, sans héritage. ty vérifie au décorateur qu'elles satisfont le
+  protocole, et le décorateur les enregistre dans `EVENT_TYPES`.
   - Chaque événement fournit `glyph_options()`, la liste des symboles
     acceptables, du préféré au moins préféré (le soupir : droit, puis
     couché). Il fournit aussi `constraint()` : `OnString(pitch)` pour une
@@ -49,13 +50,11 @@ Python pour les raisons suivantes :
     des variantes compactes (hampes plus courtes, etc.).
   - La mise en page prend les événements et renvoie des `Placed` (dans
     `cithare.layout`) : l'événement, le symbole retenu et la position.
-  - ty signale toute sous-classe qui oublie une méthode. À l'exécution, une
-    méthode de `Protocol` oubliée renvoie `None` sans erreur, donc un test
-    le vérifie aussi.
-  - Les événements ne sont pas figés. Déclarer `duration` en lecture seule
-    dans le `Protocol` est impossible : une `property` casse le `__init__`
-    des dataclasses, `Final` interdit la redéfinition, et `ReadOnly` est
-    réservé aux `TypedDict`.
+  - Pourquoi pas d'héritage explicite : le `Protocol` serait dans le MRO,
+    et sa `property` `duration` (lecture seule) intercepterait l'affectation
+    faite par le `__init__` de la dataclass. Avec héritage, une méthode
+    oubliée renverrait aussi `None` en silence ; sans héritage, elle lève
+    `AttributeError`.
 - **Durées** : `fractions.Fraction` en noires (le « quarter length » de
   music21).
 - **Longueurs** :
