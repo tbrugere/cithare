@@ -1,0 +1,9 @@
+; Only lib/, bin/ and test/ have dune files.
+(dirs :standard \ docs exemples)
+
+; Dune lang 3.24 no longer enables the strict unused-variable warnings in
+; the dev profile; bring back unused pattern/parameter variables (27) and
+; unused values, opens, types, constructors, fields and rec flags (32..39).
+(env
+ (dev
+  (flags (:standard -w +27+32..39))))

@@ -1,0 +1,13 @@
+(lang dune 3.24)
+
+; dune pkg lock solves against this opam-repository commit, the one Herbier
+; pins, so that both projects share the same compiler and package versions.
+; Moving it is a deliberate upgrade. The default upstream cannot be
+; redefined, hence a new name; overlay and relocatable are the defaults.
+(repository
+ (name upstream-pinned)
+ (url
+  git+https://github.com/ocaml/opam-repository.git#ac27950e5eac6c981ad809dff370c937820b7893))
+
+(lock_dir
+ (repositories overlay relocatable upstream-pinned))
