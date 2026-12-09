@@ -8,6 +8,8 @@ The energy (docs/layout.md), all lengths in millimetres:
 - plus `distance` per mm of melody line: ...but not at the price of long
   lines (`used` and `distance` are close, so filling the page does not
   pay for itself);
+- `fallback_glyph` per step down an event's glyph preferences (a lying
+  quarter rest rather than an upright one);
 - `violation` per crossing: two lines, a line through a box, two boxes.
   High, but below `overflow`: a crossing is better than going off the
   page, so there is always an output.
@@ -45,6 +47,9 @@ class Energy:
     """Bonus per mm of page height used."""
     distance: float = 1.2
     """Per mm of melody line."""
+    fallback_glyph: float = 30.0
+    """Per step down an event's glyph preferences (a lying quarter rest
+    rather than an upright one): worth 30 mm of line."""
 
 
 @dataclass(frozen=True)
@@ -67,6 +72,7 @@ class Annealer:
         self,
         xs: list[float],
         options: list[list[tuple[Rect, ...]]],
+        ranks: list[list[float]],
         ys: list[float],
         choice: list[int],
         *,
@@ -78,9 +84,10 @@ class Annealer:
         energy: Energy,
     ) -> None:
         """`options[i][c]`: boxes of option c of event i, relative to its
-        reference point; `wall`: the cut line y = a + b x; `measures`:
+        reference point; `ranks[i][c]`: its glyph's rank in the event's
+        preferences (0: preferred); `wall`: the cut line y = a + b x; `measures`:
         (first event, end) of each measure."""
-        self.xs, self.options = xs, options
+        self.xs, self.options, self.ranks = xs, options, ranks
         self.ys, self.choice = list(ys), list(choice)
         self.top, self.bottom, self.width = top, bottom, width
         self.wall = wall
@@ -129,8 +136,11 @@ class Annealer:
         (each pair counted once)."""
         segs = sorted({k for i in moved for k in (i - 1, i) if 0 <= k < self.n - 1})
         length = sum(math.dist(self._ref(k), self._ref(k + 1)) for k in segs)
-        return self.e.distance * length + self.e.violation * self._violations(
-            moved, segs
+        fallback = sum(self.ranks[i][self.choice[i]] for i in moved)
+        return (
+            self.e.distance * length
+            + self.e.fallback_glyph * fallback
+            + self.e.violation * self._violations(moved, segs)
         )
 
     def _violations(self, moved: set[int], segs: list[int]) -> int:

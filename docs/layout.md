@@ -226,6 +226,15 @@ amenée à changer), longueurs en mm :
   faut pour rentrer, on accepte des croisements : il y a toujours une
   sortie (avec un avertissement).
 
+- glyphe moins bon que le préféré (soupir couché plutôt que droit) :
+  pénalisé (`Energy.fallback_glyph`, 30 mm de trait par rang).
+
+La compaction aussi ne prend un glyphe moins bon que s'il fait monter la
+note d'au moins 10 mm (`Style.fallback_gain`) : sinon le recuit hérite de
+soupirs couchés qu'il ne peut pas redresser (redresser demande de la place
+qu'aucun mouvement isolé ne libère). Plus aucun soupir couché sur les
+morceaux de test.
+
 Mouvements : une note (ou une mesure entière) monte ou descend d'une
 quantité aléatoire qui diminue avec la température, ou change d'option.
 Le bandeau, la ligne de coupe et les bords restent des limites strictes.

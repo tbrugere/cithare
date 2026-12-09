@@ -105,6 +105,9 @@ class Style:
     start, how far below the previous event each event stays (1 staff
     space): a tight descending staircase leaves the later sweeps more room
     than letting notes rise at once (docs/layout.md)."""
+    fallback_gain: Length = Q_(10.0, mm)
+    """How much higher a less preferred glyph (a lying rest) must let an
+    event go to be chosen."""
     block_rise: Length = Q_(4.4, mm)
     """How far above the previous event a moved block may bring its first
     event (2 staff spaces); bounds the search."""
@@ -128,6 +131,8 @@ class _Option:
     """Symbol box, then label box if any; relative to the reference point."""
     label_origin: Pt | None
     """Relative start of the label's baseline."""
+    rank: int = 0
+    """Preference of the glyph among the event's options (0: preferred)."""
 
 
 class _Compactor:
@@ -159,6 +164,7 @@ class _Compactor:
         """Lowest page position; `below` holds the events past it."""
         self.below: set[int] = set()
         self.block_rise = to_mm(style.block_rise)
+        self.fallback_gain = to_mm(style.fallback_gain)
         self.block_ends: dict[int, list[int]] = {}
         """For an event starting a measure, the ends (exclusive) of the
         blocks to try from it: the end of the score, of the phrase, of the
@@ -360,13 +366,20 @@ class _Compactor:
             window_top = max(window_top, self.ys[i - 1] - self.max_rise)
         extra: list[list[_Interval]] = [[] for _ in self.options[i]]
         for _ in range(MAX_RETRIES):
+            # A less preferred glyph (a lying rest) only if it lets the
+            # event go `fallback_gain` higher.
             best: tuple[float, int] | None = None
+            best_score = math.inf
             for c, option in enumerate(self.options[i]):
                 y = self._highest(i, option, window_top, current, extra[c])
-                if y is not None and (best is None or y < best[0] - MOVE_EPS):
-                    best = (y, c)
+                score = math.inf if y is None else y + option.rank * self.fallback_gain
+                if y is not None and score < best_score - MOVE_EPS:
+                    best, best_score = (y, c), score
             if best is None:
                 return None
+            here = self.options[i][self.choice[i]].rank * self.fallback_gain
+            if best_score > current + here - self.step:
+                return None  # a worse glyph that does not gain enough
             y, c = best
             # Safety net: the exact tests have the last word.
             if self._conflict(i, self.options[i][c], y) is None:
@@ -652,6 +665,7 @@ def _anneal(c: _Compactor, sheet: Sheet, style: Style, page_bottom: float) -> No
     annealer = Annealer(
         c.xs,
         [[o.rects for o in opts] for opts in c.options],
+        [[float(o.rank) for o in opts] for opts in c.options],
         c.ys,
         c.choice,
         top=c.top,
@@ -840,12 +854,12 @@ def _options(
     """Every way to draw `event`: each glyph option, with its chord label
     on the right, then on the left."""
     result: list[_Option] = []
-    for symbol in event.glyph_options():
+    for rank, symbol in enumerate(event.glyph_options()):
         b = bbox(symbol)
         box = Rect(b.left * space, b.top * space, b.right * space, b.bottom * space)
         padded = box.grown(pad)
         if chord is None:
-            result.append(_Option(symbol, (padded,), None))
+            result.append(_Option(symbol, (padded,), None, rank))
             continue
         ink = ink_box(chord.symbol, style.chord_font)
         gap = to_mm(style.chord_gap)
@@ -856,5 +870,5 @@ def _options(
             else:
                 origin_x = box.left - gap - ink.right
             label = ink.shifted(origin_x, baseline).grown(pad)
-            result.append(_Option(symbol, (padded, label), (origin_x, baseline)))
+            result.append(_Option(symbol, (padded, label), (origin_x, baseline), rank))
     return result
