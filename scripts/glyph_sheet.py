@@ -10,7 +10,8 @@ from pathlib import Path
 
 import cairo
 
-from cithare import glyphs
+from cithare import glyphs, symbols
+from cithare.durations import NoteValue
 from cithare.glyph_draw import Placement, draw
 from cithare.glyphs import Glyph
 
@@ -104,6 +105,34 @@ def rotated_rests[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) ->
         label(cr, f"restQuarter {angle:g} deg", cx - 10, y + 12)
 
 
+def symbol_row[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) -> None:
+    """Composite symbols as events produce them, with their bounding box."""
+    row: list[symbols.Symbol] = [
+        *(symbols.note(v) for v in NoteValue),
+        symbols.note(NoteValue.HALF, 1),
+        symbols.note(NoteValue.EIGHTH, 2),
+        *(symbols.rest(v) for v in NoteValue),
+        symbols.HORIZONTAL_QUARTER_REST,
+        symbols.rest(NoteValue.QUARTER, 1),
+    ]
+    for i, s in enumerate(row):
+        cx = x + (i % 7) * 26
+        cy = y + (i // 7) * 24
+        b = symbols.bbox(s)
+        cr.set_source_rgb(0.3, 0.5, 0.9)
+        cr.set_line_width(0.1)
+        cr.rectangle(
+            cx + b.left * SPACE,
+            cy + b.top * SPACE,
+            (b.right - b.left) * SPACE,
+            (b.bottom - b.top) * SPACE,
+        )
+        cr.stroke()
+        cr.set_source_rgb(0, 0, 0)
+        symbols.draw_symbol(cr, s, cx, cy, SPACE)
+        cross(cr, cx, cy)
+
+
 def get_argument_parser(
     parser: argparse.ArgumentParser | None = None,
 ) -> argparse.ArgumentParser:
@@ -123,6 +152,7 @@ def main(output: Path) -> None:
     y = 10 + rows * CELL_H + 15
     rotated_rests(cr, 30, y)
     eighth_notes(cr, 150, y)
+    symbol_row(cr, 20, y + 35)
     surface.finish()
 
 

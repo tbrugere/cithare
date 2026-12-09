@@ -2,12 +2,16 @@ from fractions import Fraction
 
 import pytest
 
+from cithare import symbols
+from cithare.durations import NoteValue
 from cithare.model import (
     Chord,
     ChordChange,
     ChordKind,
     Event,
+    Free,
     Note,
+    OnString,
     Pitch,
     PitchClass,
     Rest,
@@ -30,9 +34,36 @@ def test_names() -> None:
     assert Chord(PitchClass(Step.D), ChordKind.MINOR).symbol == "Dm"
 
 
-def test_event_is_abstract() -> None:
-    with pytest.raises(TypeError):
-        Event(Fraction(1))
+def test_every_event_implements_the_protocol() -> None:
+    """ty catches a missing method statically; at run time a missing
+    protocol method silently returns None, so check here too."""
+    subclasses = Event.__subclasses__()
+    assert {Note, Rest} <= set(subclasses)
+    for cls in subclasses:
+        for name in ("glyph_options", "constraint"):
+            assert getattr(cls, name) is not getattr(Event, name), (cls, name)
+
+
+def test_glyph_options() -> None:
+    assert Note(Fraction(1), D4).glyph_options() == [symbols.QUARTER_NOTE]
+    assert Note(Fraction(3), D4).glyph_options() == [
+        symbols.note(NoteValue.HALF, dots=1)
+    ]
+    assert Rest(Fraction(1)).glyph_options() == [
+        symbols.QUARTER_REST,
+        symbols.HORIZONTAL_QUARTER_REST,
+    ]
+    assert Rest(Fraction(1, 2)).glyph_options() == [symbols.EIGHTH_REST]
+
+
+def test_constraints() -> None:
+    assert Note(Fraction(1), D4).constraint() == OnString(D4)
+    assert Rest(Fraction(1)).constraint() == Free()
+
+
+def test_duration_needing_a_tie_rejected() -> None:
+    with pytest.raises(ValueError):
+        Note(Fraction(5), D4)
 
 
 def test_positive_duration() -> None:

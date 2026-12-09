@@ -2,13 +2,22 @@
 
 Durations and offsets are exact fractions of a quarter note (music21's
 "quarter length"): a dotted eighth is `Fraction(3, 4)`.
+
+Events say what they look like (`glyph_options`, opaque symbols from
+`cithare.symbols`) and where they may go (`constraint`); the layout decides
+the rest.
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from fractions import Fraction
-from typing import Self
+from typing import Protocol, Self
+
+from cithare import symbols
+from cithare.durations import NoteValue, written_value
+from cithare.symbols import Symbol
 
 
 class Step(Enum):
@@ -70,34 +79,84 @@ class Pitch:
 
 
 @dataclass(frozen=True)
-class Event:
-    """Something that takes time in the melody. Not used directly: see
-    `Note` and `Rest`."""
+class OnString:
+    """The event goes on the string playing `pitch`."""
 
-    duration: Fraction
-
-    def __post_init__(self) -> None:
-        if type(self) is Event:
-            raise TypeError("Event is abstract: use Note or Rest")
-        if self.duration <= 0:
-            raise ValueError(f"non-positive duration {self.duration}")
+    pitch: Pitch
 
 
 @dataclass(frozen=True)
+class Free:
+    """No horizontal constraint: the layout puts it where there is room."""
+
+
+type Constraint = OnString | Free
+"""Where an event may go across the strings. The layout turns it into a
+position with the sheet's geometry."""
+
+
+class Event(Protocol):
+    """Something that takes time in the melody.
+
+    Subclass it explicitly. ty reports any concrete subclass that misses a
+    method; tests/test_model.py checks the same at run time.
+    """
+
+    duration: Fraction
+    """In quarter notes; must be writable as a single note (see
+    `cithare.durations.written_value`): longer notes are tied."""
+
+    def glyph_options(self) -> Sequence[Symbol]:
+        """Symbols this event may be drawn with, preferred first. Never
+        empty."""
+        ...
+
+    def constraint(self) -> Constraint:
+        """Where the event may go across the strings."""
+        ...
+
+
+def _check_duration(duration: Fraction) -> None:
+    if duration <= 0:
+        raise ValueError(f"non-positive duration {duration}")
+    written_value(duration)  # raises if it needs a tie
+
+
+@dataclass
 class Note(Event):
+    duration: Fraction
     pitch: Pitch
     tied_to_next: bool = False
     """Held into the next event, which must be a note of the same pitch. On
     the sheet the tie is drawn as parentheses."""
 
+    def __post_init__(self) -> None:
+        _check_duration(self.duration)
 
-@dataclass(frozen=True)
+    def glyph_options(self) -> Sequence[Symbol]:
+        return [symbols.note(*written_value(self.duration))]
+
+    def constraint(self) -> Constraint:
+        return OnString(self.pitch)
+
+
+@dataclass
 class Rest(Event):
-    pass
+    duration: Fraction
 
+    def __post_init__(self) -> None:
+        _check_duration(self.duration)
 
-type MelodyEvent = Note | Rest
-"""Every concrete event, for exhaustive `match` with `assert_never`."""
+    def glyph_options(self) -> Sequence[Symbol]:
+        match written_value(self.duration):
+            case (NoteValue.QUARTER, 0):
+                # Upright, then lying where space is short (as in the examples).
+                return [symbols.QUARTER_REST, symbols.HORIZONTAL_QUARTER_REST]
+            case (value, dots):
+                return [symbols.rest(value, dots)]
+
+    def constraint(self) -> Constraint:
+        return Free()
 
 
 class ChordKind(Enum):
@@ -130,7 +189,7 @@ class ChordChange:
 @dataclass
 class Score:
     title: str
-    melody: list[MelodyEvent] = field(default_factory=list[MelodyEvent])
+    melody: list[Event] = field(default_factory=list[Event])
     chords: list[ChordChange] = field(default_factory=list[ChordChange])
 
     def offsets(self) -> list[Fraction]:

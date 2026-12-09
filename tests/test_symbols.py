@@ -1,0 +1,73 @@
+from fractions import Fraction
+
+import pytest
+
+from cithare import glyphs, symbols
+from cithare.durations import NoteValue, written_value
+from cithare.symbols import NoteSymbol, RestSymbol, Symbol, bbox
+
+ALL_SYMBOLS: list[Symbol] = [
+    *(symbols.note(v, d) for v in NoteValue for d in range(3)),
+    *(symbols.rest(v, d) for v in NoteValue for d in range(3)),
+    symbols.HORIZONTAL_QUARTER_REST,
+]
+
+
+@pytest.mark.parametrize(
+    ("duration", "expected"),
+    [
+        (Fraction(4), (NoteValue.WHOLE, 0)),
+        (Fraction(3), (NoteValue.HALF, 1)),
+        (Fraction(7, 2), (NoteValue.HALF, 2)),
+        (Fraction(3, 2), (NoteValue.QUARTER, 1)),
+        (Fraction(3, 4), (NoteValue.EIGHTH, 1)),
+        (Fraction(1, 4), (NoteValue.SIXTEENTH, 0)),
+    ],
+)
+def test_written_value(duration: Fraction, expected: tuple[NoteValue, int]) -> None:
+    assert written_value(duration) == expected
+
+
+@pytest.mark.parametrize("duration", [Fraction(5), Fraction(5, 4), Fraction(1, 8)])
+def test_unwritable(duration: Fraction) -> None:
+    with pytest.raises(ValueError):
+        written_value(duration)
+
+
+@pytest.mark.parametrize("s", ALL_SYMBOLS)
+def test_bbox_contains_reference_point(s: Symbol) -> None:
+    b = bbox(s)
+    assert b.left < 0 < b.right
+    assert b.top < 0 < b.bottom
+
+
+def test_note_stem_goes_up_on_the_right() -> None:
+    """The stem starts at the head's stemUpSE anchor (relative to the head
+    centre, which is the reference point) and is DEFAULT_STEM long."""
+    b = bbox(symbols.QUARTER_NOTE)
+    head = glyphs.NOTEHEAD_BLACK
+    centre_y = (head.bbox.top + head.bbox.bottom) / 2
+    anchor = head.anchors["stemUpSE"]
+    assert b.top == pytest.approx(anchor.y - centre_y - symbols.DEFAULT_STEM)
+    assert b.bottom == pytest.approx(head.bbox.bottom - centre_y)
+    assert b.right == pytest.approx(anchor.x - (head.bbox.left + head.bbox.right) / 2)
+
+
+def test_dots_widen_to_the_right() -> None:
+    plain, dotted = bbox(symbols.QUARTER_NOTE), bbox(symbols.note(NoteValue.QUARTER, 1))
+    assert dotted.left == plain.left
+    assert dotted.right > plain.right
+
+
+def test_horizontal_rest_is_wider_than_tall() -> None:
+    up, lying = bbox(symbols.QUARTER_REST), bbox(symbols.HORIZONTAL_QUARTER_REST)
+    assert up.bottom - up.top > up.right - up.left
+    assert lying.right - lying.left == pytest.approx(up.bottom - up.top)
+    assert lying.bottom - lying.top == pytest.approx(up.right - up.left)
+
+
+def test_kinds() -> None:
+    assert isinstance(symbols.note(NoteValue.EIGHTH), NoteSymbol)
+    assert symbols.note(NoteValue.EIGHTH).flag is glyphs.FLAG_8TH_UP
+    assert symbols.WHOLE_NOTE.stem_length is None
+    assert isinstance(symbols.HORIZONTAL_QUARTER_REST, RestSymbol)
