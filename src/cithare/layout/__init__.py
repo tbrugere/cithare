@@ -5,8 +5,8 @@ The algorithm itself (greedy, see docs/layout.md) is still to write.
 
 from dataclasses import dataclass
 
+from cithare.glyphs.symbols import Symbol
 from cithare.model import Event
-from cithare.symbols import Symbol
 from cithare.units import Length
 
 
@@ -19,4 +19,4 @@ class Placed:
     """The option the layout chose, among `event.glyph_options()`."""
     x: Length
     y: Length
-    """Position of the symbol's reference point (see `cithare.symbols`)."""
+    """Position of the symbol's reference point (see `cithare.glyphs.symbols`)."""

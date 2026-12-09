@@ -46,7 +46,7 @@ Python pour les raisons suivantes :
     couché). Il fournit aussi `constraint()` : `OnString(pitch)` pour une
     note, `Free()` pour un silence.
   - Les symboles sont opaques pour le modèle. Ils sont définis, mesurés
-    (`bbox`) et dessinés dans `cithare.symbols`, ce qui permettra d'ajouter
+    (`bbox`) et dessinés dans `cithare.glyphs.symbols`, ce qui permettra d'ajouter
     des variantes compactes (hampes plus courtes, etc.).
   - La mise en page prend les événements et renvoie des `Placed` (dans
     `cithare.layout`) : l'événement, le symbole retenu et la position.

@@ -1,4 +1,4 @@
-"""Extract music symbol outlines from a SMuFL font into src/cithare/glyphs.json.
+"""Extract music symbol outlines from a SMuFL font into src/cithare/glyphs/glyphs.json.
 
 Usage (from the repository root):
 
@@ -51,7 +51,7 @@ GLYPHS = [
     ("coda", 0xE048),
 ]
 
-OUT_PATH = "src/cithare/glyphs.json"
+OUT_PATH = "src/cithare/glyphs/glyphs.json"
 
 # How far our outline bounds may differ from the metadata's, in staff spaces.
 BBOX_TOLERANCE = 0.01
@@ -169,7 +169,7 @@ def main(font_path, metadata_path, out_path):
             "GENERATED FILE, DO NOT EDIT. Glyph outlines from the "
             f"{metadata['fontName']} SMuFL font, version {metadata['fontVersion']} "
             "(https://github.com/steinbergmedia/bravura), SIL Open Font License "
-            "1.1: see GLYPHS_LICENSE. Regenerate with scripts/extract_glyphs.py. "
+            "1.1: see glyphs.json.LICENSE. Regenerate with scripts/extract_glyphs.py. "
             "Units: staff spaces, y pointing down, origin at the glyph origin. "
             "Outline commands: M x y, L x y, C x1 y1 x2 y2 x3 y3, Z."
         ),

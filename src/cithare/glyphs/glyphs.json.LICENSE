@@ -1,5 +1,8 @@
-Provenance of the glyph outlines in src/cithare/glyphs.json
-===========================================================
+Provenance and license of src/cithare/glyphs/glyphs.json
+========================================================
+
+This license covers glyphs.json only. The Python code next to it is part
+of Cithare, under CeCILL-B.
 
 The outlines, bounding boxes and anchors in glyphs.json are extracted
 by scripts/extract_glyphs.py from the Bravura font, version 1.482, by

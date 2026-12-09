@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Chord zither score generator"
 authors = [{ name = "Tristan Brugère" }]
 license = "CECILL-B"
-license-files = ["LICENSE", "LICENSE.en", "src/cithare/GLYPHS_LICENSE"]
+license-files = ["LICENSE", "LICENSE.en", "src/cithare/glyphs/glyphs.json.LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
     "pint>=0.24",

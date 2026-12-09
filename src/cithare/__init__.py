@@ -11,8 +11,8 @@ import cairo
 
 from cithare import config
 from cithare.instrument import Sheet
+from cithare.layout.render import draw_sheet
 from cithare.model import Pitch
-from cithare.render import draw_sheet
 from cithare.units import to_pt
 
 

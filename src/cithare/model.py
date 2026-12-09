@@ -4,7 +4,7 @@ Durations and offsets are exact fractions of a quarter note (music21's
 "quarter length"): a dotted eighth is `Fraction(3, 4)`.
 
 Events say what they look like (`glyph_options`, opaque symbols from
-`cithare.symbols`) and where they may go (`constraint`); the layout decides
+`cithare.glyphs.symbols`) and where they may go (`constraint`); the layout decides
 the rest.
 """
 
@@ -15,9 +15,9 @@ from enum import Enum
 from fractions import Fraction
 from typing import Protocol, Self
 
-from cithare import symbols
 from cithare.durations import NoteValue, written_value
-from cithare.symbols import Symbol
+from cithare.glyphs import symbols
+from cithare.glyphs.symbols import Symbol
 
 
 class Step(Enum):

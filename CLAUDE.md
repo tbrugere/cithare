@@ -19,8 +19,8 @@ Instrument geometry (lowest note, string spacing, wall angle, lowest string
 length) and page settings live in `~/.config/cithare/config.yaml`; format in
 `src/cithare/config.py`.
 
-`src/cithare/glyphs.json` is generated from the Bravura SMuFL font (OFL, see
-`src/cithare/GLYPHS_LICENSE`) by `scripts/extract_glyphs.py`; the
+`src/cithare/glyphs/glyphs.json` is generated from the Bravura SMuFL font (OFL,
+see `src/cithare/glyphs/glyphs.json.LICENSE`) by `scripts/extract_glyphs.py`; the
 regeneration command is in its docstring. `uv run python
 scripts/glyph_sheet.py out.pdf` draws every glyph for a visual check.
 
@@ -40,6 +40,7 @@ scripts/glyph_sheet.py out.pdf` draws every glyph for a visual check.
 ## License
 
 CeCILL-B (`LICENSE` in French, `LICENSE.en` in English), except
-`src/cithare/glyphs.json`, which derives from the Bravura font and stays
-under the SIL OFL 1.1 (`src/cithare/GLYPHS_LICENSE`). The OFL does not apply
+`src/cithare/glyphs/glyphs.json`, which derives from the Bravura font and
+stays under the SIL OFL 1.1 (`src/cithare/glyphs/glyphs.json.LICENSE`); the
+rest of `src/cithare/glyphs/` is our code, under CeCILL-B. The OFL does not apply
 to the PDFs Cithare produces.

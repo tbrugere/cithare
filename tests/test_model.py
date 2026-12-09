@@ -2,8 +2,8 @@ from fractions import Fraction
 
 import pytest
 
-from cithare import symbols
 from cithare.durations import NoteValue
+from cithare.glyphs import symbols
 from cithare.model import (
     EVENT_TYPES,
     Chord,

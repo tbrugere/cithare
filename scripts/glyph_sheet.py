@@ -10,10 +10,10 @@ from pathlib import Path
 
 import cairo
 
-from cithare import glyphs, symbols
+from cithare import glyphs
 from cithare.durations import NoteValue
-from cithare.glyph_draw import Placement, draw
-from cithare.glyphs import Glyph
+from cithare.glyphs import Glyph, symbols
+from cithare.glyphs.symbols import Placement, draw_glyph
 
 MM = 72 / 25.4  # points per millimetre
 SPACE = 4.0  # staff space, mm
@@ -61,7 +61,7 @@ def glyph_cell[S: cairo.Surface](cr: cairo.Context[S], i: int, g: Glyph) -> None
     x, y = x0 + 15, y0 + 20
     bbox(cr, g, x, y)
     cr.set_source_rgb(0, 0, 0)
-    draw(cr, g, x, y, SPACE)
+    draw_glyph(cr, g, x, y, SPACE)
     cross(cr, x, y)
     label(cr, g.name, x0, y0 + CELL_H - 4)
 
@@ -82,25 +82,25 @@ def eighth_notes[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) -> 
     length = 3.5 * SPACE
     half_stem = 0.06 * SPACE
     cr.set_source_rgb(0, 0, 0)
-    draw(cr, head, x, y, SPACE)
+    draw_glyph(cr, head, x, y, SPACE)
     up = head.anchors["stemUpSE"]
     sx, sy = x + up.x * SPACE, y + up.y * SPACE
     stem(cr, sx - half_stem, sy, sy - length)
-    draw(cr, glyphs.FLAG_8TH_UP, sx - 2 * half_stem, sy - length, SPACE)
+    draw_glyph(cr, glyphs.FLAG_8TH_UP, sx - 2 * half_stem, sy - length, SPACE)
 
     x2 = x + 15
-    draw(cr, head, x2, y, SPACE)
+    draw_glyph(cr, head, x2, y, SPACE)
     down = head.anchors["stemDownNW"]
     sx, sy = x2 + down.x * SPACE, y + down.y * SPACE
     stem(cr, sx + half_stem, sy, sy + length)
-    draw(cr, glyphs.FLAG_16TH_DOWN, sx, sy + length, SPACE)
+    draw_glyph(cr, glyphs.FLAG_16TH_DOWN, sx, sy + length, SPACE)
 
 
 def rotated_rests[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) -> None:
     for angle, dx in ((0.0, 0.0), (90.0, 40.0), (-30.0, 80.0)):
         cx = x + dx
         cr.set_source_rgb(0, 0, 0)
-        draw(cr, glyphs.REST_QUARTER, cx, y, SPACE, Placement.CENTER, angle)
+        draw_glyph(cr, glyphs.REST_QUARTER, cx, y, SPACE, Placement.CENTER, angle)
         cross(cr, cx, y)
         label(cr, f"restQuarter {angle:g} deg", cx - 10, y + 12)
 

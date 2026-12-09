@@ -3,6 +3,7 @@
 Events (`cithare.model`) list the symbols they accept, by preference; the
 layout picks one; this module knows how to measure and draw it. Symbols are
 built from SMuFL glyphs (`cithare.glyphs`), plus a stem drawn as a line.
+`draw_glyph` draws a single glyph.
 
 Units: staff spaces, y down, relative to the symbol's reference point:
 - a note's reference point is the centre of its head, where the string
@@ -13,14 +14,22 @@ Units: staff spaces, y down, relative to the symbol's reference point:
 
 import math
 from dataclasses import dataclass, replace
+from enum import Enum, auto
 from typing import assert_never
 
 import cairo
 
 from cithare import glyphs
 from cithare.durations import NoteValue
-from cithare.glyph_draw import Placement, draw
-from cithare.glyphs import BBox, Glyph
+from cithare.glyphs import (
+    BBox,
+    ClosePath,
+    Command,
+    CurveTo,
+    Glyph,
+    LineTo,
+    MoveTo,
+)
 
 STEM_THICKNESS = 0.12  # Bravura's engraving default
 DOT_GAP = 0.3  # between the head (or rest) and the first dot
@@ -185,6 +194,66 @@ def bbox(symbol: Symbol) -> BBox:
 # --- Drawing
 
 
+class Placement(Enum):
+    ORIGIN = auto()
+    """(x, y) is the glyph's font origin."""
+    CENTER = auto()
+    """(x, y) is the centre of the glyph's bounding box."""
+
+
+def _path[S: cairo.Surface](cr: cairo.Context[S], outline: tuple[Command, ...]) -> None:
+    for command in outline:
+        match command:
+            case MoveTo(p):
+                cr.move_to(p.x, p.y)
+            case LineTo(p):
+                cr.line_to(p.x, p.y)
+            case CurveTo(c1, c2, p):
+                cr.curve_to(c1.x, c1.y, c2.x, c2.y, p.x, p.y)
+            case ClosePath():
+                cr.close_path()
+            case _:
+                assert_never(command)
+
+
+def _reference(glyph: Glyph, place: Placement) -> tuple[float, float]:
+    match place:
+        case Placement.ORIGIN:
+            return (0.0, 0.0)
+        case Placement.CENTER:
+            b = glyph.bbox
+            return ((b.left + b.right) / 2, (b.top + b.bottom) / 2)
+        case _:
+            assert_never(place)
+
+
+def draw_glyph[S: cairo.Surface](
+    cr: cairo.Context[S],
+    glyph: Glyph,
+    x: float,
+    y: float,
+    size: float,
+    place: Placement = Placement.ORIGIN,
+    angle: float = 0.0,
+) -> None:
+    """Fill `glyph` with the current source.
+
+    `size` is one staff space in the context's user units; `angle` is in
+    degrees, clockwise (y points down), around the reference point.
+    """
+    rx, ry = _reference(glyph, place)
+    cr.save()
+    cr.translate(x, y)
+    cr.rotate(math.radians(angle))
+    cr.scale(size, size)
+    cr.translate(-rx, -ry)
+    cr.new_path()
+    _path(cr, glyph.outline)
+    cr.set_fill_rule(cairo.FILL_RULE_WINDING)
+    cr.fill()
+    cr.restore()
+
+
 def draw_symbol[S: cairo.Surface](
     cr: cairo.Context[S], symbol: Symbol, x: float, y: float, size: float
 ) -> None:
@@ -196,7 +265,7 @@ def draw_symbol[S: cairo.Surface](
         case NoteSymbol():
             parts = _note_parts(symbol)
             hx, hy = parts.head_origin
-            draw(cr, symbol.head, x + hx * size, y + hy * size, size)
+            draw_glyph(cr, symbol.head, x + hx * size, y + hy * size, size)
             if parts.stem is not None:
                 sx, y_bottom, y_top = parts.stem
                 cr.save()
@@ -208,16 +277,16 @@ def draw_symbol[S: cairo.Surface](
                 cr.restore()
             if parts.flag_origin is not None and symbol.flag is not None:
                 fx, fy = parts.flag_origin
-                draw(cr, symbol.flag, x + fx * size, y + fy * size, size)
+                draw_glyph(cr, symbol.flag, x + fx * size, y + fy * size, size)
             dots = parts.dots
         case RestSymbol():
-            draw(cr, symbol.glyph, x, y, size, Placement.CENTER, symbol.angle)
+            draw_glyph(cr, symbol.glyph, x, y, size, Placement.CENTER, symbol.angle)
             right = bbox(replace(symbol, dots=0)).right
             dots = _dot_centres(right, 0.0, symbol.dots)
         case _:
             assert_never(symbol)
     for dx, dy in dots:
-        draw(
+        draw_glyph(
             cr,
             glyphs.AUGMENTATION_DOT,
             x + dx * size,

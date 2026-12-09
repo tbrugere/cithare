@@ -2,9 +2,10 @@ from fractions import Fraction
 
 import pytest
 
-from cithare import glyphs, symbols
+from cithare import glyphs
 from cithare.durations import NoteValue, written_value
-from cithare.symbols import NoteSymbol, RestSymbol, Symbol, bbox
+from cithare.glyphs import symbols
+from cithare.glyphs.symbols import NoteSymbol, RestSymbol, Symbol, bbox
 
 ALL_SYMBOLS: list[Symbol] = [
     *(symbols.note(v, d) for v in NoteValue for d in range(3)),

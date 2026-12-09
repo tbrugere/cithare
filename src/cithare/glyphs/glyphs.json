@@ -1,5 +1,5 @@
 {
- "comment": "GENERATED FILE, DO NOT EDIT. Glyph outlines from the Bravura SMuFL font, version 1.482 (https://github.com/steinbergmedia/bravura), SIL Open Font License 1.1: see GLYPHS_LICENSE. Regenerate with scripts/extract_glyphs.py. Units: staff spaces, y pointing down, origin at the glyph origin. Outline commands: M x y, L x y, C x1 y1 x2 y2 x3 y3, Z.",
+ "comment": "GENERATED FILE, DO NOT EDIT. Glyph outlines from the Bravura SMuFL font, version 1.482 (https://github.com/steinbergmedia/bravura), SIL Open Font License 1.1: see glyphs.json.LICENSE. Regenerate with scripts/extract_glyphs.py. Units: staff spaces, y pointing down, origin at the glyph origin. Outline commands: M x y, L x y, C x1 y1 x2 y2 x3 y3, Z.",
  "font": "Bravura",
  "version": "1.482",
  "glyphs": [
