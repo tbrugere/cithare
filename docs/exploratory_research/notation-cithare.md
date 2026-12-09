@@ -133,9 +133,34 @@ sensibilité personnelle de l'interprète. »
   segment de liaison.
 - **L'espacement vertical** n'est pas proportionnel au temps. Il sert
   seulement à la lisibilité.
-- **Parenthèses** devant certaines notes ou paires de notes : sens à
-  confirmer (note optionnelle, ou notes jouées ensemble ?).
-- **Liaison ou tilde** (`~`) sur certaines notes empilées : sens à confirmer.
+- **Parenthèses** : ce sont des **liaisons de prolongation**, dessinées
+  verticalement entre deux notes empilées sur la même corde (confirmé par
+  l'utilisateur). La seconde note n'est pas rejouée : sa durée s'ajoute à
+  celle de la première.
+  - Une liaison sert notamment à tenir une note pendant un **changement
+    d'accord**. Chaque note de la paire porte alors son propre accord. Par
+    exemple, dans Moon River, un Ré tenu 5 temps s'écrit comme une blanche
+    pointée sous Dm (3 temps) liée à une blanche sous E (2 temps).
+  - Le « ( » se place à gauche de la paire, le « ) » à droite, selon la
+    place disponible.
+- **Faux tildes** : ce sont des **soupirs couchés** (confirmé par l'utilisateur
+  et sur un rendu agrandi de Yesterday et de The Sound of Silence).
+  - On les trouve sur les segments verticaux, entre deux notes empilées sur
+    la même corde. Le soupir y est tourné de 90°, sans doute parce que debout
+    il serait trop haut pour l'espace disponible.
+  - Sur les segments presque horizontaux, le soupir est debout.
+  - Le demi-soupir (forme de « 7 ») reste debout, même sur un segment
+    vertical (Yesterday).
+  - Dans le PDF, ce n'est **pas** du texte (ni police musicale, ni « ~ »
+    avec un « C »). C'est un **tracé vectoriel**, probablement un glyphe
+    vectorisé : le soupir debout et le soupir couché de Yesterday ont
+    exactement la même structure de chemin (1 `m`, 24 `l`, 19 `c`), tournée.
+- **Barres de mesure sur un segment vertical** : le petit trait rouge est
+  horizontal, donc perpendiculaire au segment, comme sur les segments
+  horizontaux.
+- **Texte tourné** : dans Yesterday, les barres de mesure rouges sont un
+  caractère « / » en Arial tourné selon la pente du segment, et les
+  parenthèses de liaison un « ( » en Arial.
 
 ## Les accords
 
@@ -187,7 +212,8 @@ Ces éléments sont dessinés en rouge, sauf mention contraire :
 ## Conséquences pour le logiciel
 
 1. **Modèle de données minimal** : une suite d'événements (note avec hauteur,
-   durée, et éventuel accord attaché ; silence ; barre de mesure ; marqueur
+   durée, éventuel accord attaché et éventuelle liaison avec la note
+   suivante ; silence ; barre de mesure ; marqueur
    de reprise, de coda ou de saut), plus des métadonnées (titre, compositeur,
    mesure, tempo, tonalité, numéro).
 2. **Géométrie fixée par l'instrument** : ces valeurs forment un profil
@@ -215,8 +241,35 @@ Ces éléments sont dessinés en rouge, sauf mention contraire :
    transposition) pour que toutes les notes tombent sur des cordes existantes.
 5. **Entrées possibles** : saisie maison, ABC, MusicXML, MIDI. À étudier.
 
+## Valeurs par défaut des paramètres d'instrument
+
+Ces valeurs sont mesurées dans les tracés vectoriels des exemples, avec un
+script pypdf jetable qui n'est pas dans le dépôt. Ce sont des **valeurs par
+défaut**, pas des mesures de l'instrument : les vraies mesures viendront plus
+tard, et tout reste paramétrable.
+
+| Paramètre | Défaut | D'où ça vient |
+|---|---|---|
+| Format de page | A4 portrait (210 × 297 mm) | Format de tous les exemples |
+| Écart entre deux cordes | **9,0 mm** | Écarts entre lignes de cordes : 17,9 à 18,1 mm pour deux cordes, 27,0 mm pour trois (Scarborough Fair) |
+| Corde la plus à gauche | Do, à **11,5 mm** du bord gauche | Trait épais de Scarborough Fair |
+| Nombre de cordes visibles | environ 23 (Do → La# de l'octave suivante) | Bandeau. La largeur A4 limite à ⌊(210 − 11,5) / 9⌋ + 1 = 23 |
+| Angle de la découpe | **33° par rapport à la verticale** (pente dx/dy ≈ −0,652) | Les quatre diagonales sont parallèles, à 0,5° près |
+| Position de la découpe | Elle coupe le haut de la page à **corde la plus à gauche + 117 mm** (ligne du milieu) | Scarborough Fair : trois lignes en tirets à +114, +117 et +120 mm, une ligne en pointillés à +143 mm |
+
+Vérification du décalage de la découpe avec la corde de départ : par rapport
+à Scarborough Fair (départ sur Do), les diagonales sont décalées de −20 mm
+sur La vie en rose (départ sur Ré, −18 mm attendus) et de −26,7 mm sur El
+Condor Pasa (départ sur Ré#, −27 mm attendus). C'est cohérent à la précision
+d'un tracé fait à la main.
+
+**Point à éclaircir** : la découpe ne fixe qu'un degré de liberté. Glisser
+la feuille le long du bord en biais la déplace aussi horizontalement.
+Qu'est-ce qui fixe le second ? Le bas de la feuille calé contre le
+cordier ? Selon la réponse, la position de la découpe devra être exprimée par
+rapport au bas de la page plutôt qu'au haut.
+
 ## Questions ouvertes
 
 - Mesures à faire : nombre de cordes de mélodie, écartement (mm), angle et
   position de la ligne de découpe, pour chaque modèle visé.
-- Signification des parenthèses et des tildes.
