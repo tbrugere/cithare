@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from cithare.glyphs.symbols import Symbol, bbox
+from cithare.layout.anneal import Annealer, Energy, Schedule
 from cithare.layout.geometry import (
     EPS,
     Pt,
@@ -113,6 +114,9 @@ class Style:
     room_first: bool = True
     """Raise first the airiest events (`compact_by_room`);
     sweeps only finish the job if that is not enough."""
+    anneal: Schedule | None = field(default_factory=Schedule)
+    """Simulated annealing after the compaction; None to skip it."""
+    energy: Energy = field(default_factory=Energy)
     time_limit: float = 10.0
     """Seconds of sweeping before keeping the current (valid) layout."""
 
@@ -616,6 +620,9 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
     if time.monotonic() >= deadline:
         log.info("layout: time limit reached, keeping the current layout")
 
+    if style.anneal is not None:
+        _anneal(compactor, sheet, style, page_bottom)
+
     i = compactor.first_below(page_bottom)
     if i is not None:
         raise LayoutError(
@@ -636,6 +643,30 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
                 ChordLabel(chord.symbol, Q_(x + lx, mm), Q_(y + ly, mm))
             )
     return Layout(sheet, style.staff_space, placed, chord_labels, style.chord_font)
+
+
+def _anneal(c: _Compactor, sheet: Sheet, style: Style, page_bottom: float) -> None:
+    """Refine the compacted layout by simulated annealing (`anneal`)."""
+    assert style.anneal is not None
+    measures = [(i, min(ends)) for i, ends in c.block_ends.items()]
+    annealer = Annealer(
+        c.xs,
+        [[o.rects for o in opts] for opts in c.options],
+        c.ys,
+        c.choice,
+        top=c.top,
+        bottom=page_bottom,
+        width=c.width,
+        wall=(c.wall0, c.wall_slope),
+        measures=measures,
+        energy=style.energy,
+    )
+    annealer.run(style.anneal)
+    for i in range(len(c.xs)):
+        c._set(i, annealer.choice[i], annealer.ys[i])
+    crossings = annealer.violations()
+    if crossings:
+        log.warning("layout: %d crossings left, to fit on the page", crossings)
 
 
 class _Block:

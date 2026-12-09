@@ -211,6 +211,29 @@ renfort si la file ne suffit pas.
 Hypothèse de l'utilisateur, à vérifier : ce qui rend lisible, c'est que
 des notes proches dans le temps soient proches sur la page.
 
+### Recuit simulé (`cithare.layout.anneal`)
+
+Énergie de lisibilité proposée par l'utilisateur (première heuristique,
+amenée à changer), longueurs en mm :
+
+- dépassement sous la page utile : très pénalisé (`Energy.overflow`) ;
+- hauteur de page utilisée : bonus (`Energy.used`) ;
+- longueur du trait de la mélodie : pénalisée (`Energy.distance`), d'un
+  poids proche du bonus, pour ne pas créer de longues lignes juste pour
+  remplir la page ;
+- croisements (deux traits, un trait dans une boîte, deux boîtes) : très
+  pénalisés (`Energy.violation`), mais moins que le dépassement. S'il le
+  faut pour rentrer, on accepte des croisements : il y a toujours une
+  sortie (avec un avertissement).
+
+Mouvements : une note (ou une mesure entière) monte ou descend d'une
+quantité aléatoire qui diminue avec la température, ou change d'option.
+Le bandeau, la ligne de coupe et les bords restent des limites strictes.
+Métropolis, refroidissement géométrique, graine fixe. Les variations
+d'énergie sont calculées localement. Le recuit part du résultat de la
+compaction : 1,3 à 4,5 s par morceau. Les traits deviennent plus
+horizontaux.
+
 **Blocs** (idée de l'utilisateur). Quand plus aucune note ne bouge seule,
 on essaie de remonter d'un seul tenant, depuis chaque début de mesure :
 tout jusqu'à la fin, sinon la phrase (`Style.phrase`, 4 mesures : les
