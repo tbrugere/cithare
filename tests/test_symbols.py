@@ -95,3 +95,12 @@ def test_split_duration(duration: Fraction, parts: list[Fraction]) -> None:
 def test_split_duration_impossible(duration: Fraction) -> None:
     with pytest.raises(ValueError):
         split_duration(duration)
+
+
+def test_core_bbox_is_the_head() -> None:
+    core = symbols.core_bbox(symbols.dotted(symbols.EIGHTH_NOTE))
+    full = symbols.bbox(symbols.dotted(symbols.EIGHTH_NOTE))
+    assert core.top > full.top and core.right < full.right
+    assert (core.top + core.bottom) / 2 == pytest.approx(0)
+    rest = symbols.QUARTER_REST
+    assert symbols.core_bbox(rest) == symbols.bbox(rest)

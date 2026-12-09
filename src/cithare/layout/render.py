@@ -5,13 +5,15 @@ below draws in page millimetres, y down.
 """
 
 import itertools
+import math
 from pathlib import Path
 
 import cairo
 
 from cithare.glyphs.symbols import draw_symbol
 from cithare.layout.instrument import Sheet
-from cithare.layout.placed import Layout
+from cithare.layout.marks import BAR_LENGTH
+from cithare.layout.placed import BarLine, Layout
 from cithare.layout.text import Font
 from cithare.layout.units import to_mm, to_pt
 from cithare.music.score import Note
@@ -20,6 +22,9 @@ MM_TO_PT = 72 / 25.4
 
 STRING_GREY = (0.8, 0.8, 0.8)
 CHORD_RED = (0.85, 0.15, 0.1)
+MARK_RED = CHORD_RED
+"""Bar lines, repeats and navigation, as in the examples."""
+BAR_WIDTH = 0.3
 TITLE_FONT = Font(bold=True, size=7.0)
 STRING_NAME_FONT = Font(size=2.8)
 
@@ -91,7 +96,8 @@ def _draw_title[S: cairo.Surface](
 
 
 def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
-    """Lines joining the events, symbols, tie brackets, chord labels."""
+    """Lines joining the events, symbols, tie brackets, chord labels, bar
+    lines."""
     space = to_mm(layout.staff_space)
     points = [(to_mm(p.x), to_mm(p.y)) for p in layout.placed]
     cr.save()
@@ -129,4 +135,26 @@ def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
     for label in layout.labels:
         cr.move_to(to_mm(label.x), to_mm(label.y))
         cr.show_text(label.text)
+
+    cr.set_source_rgb(*MARK_RED)
+    for bar in layout.bars:
+        _draw_bar_line(cr, bar, space)
     cr.restore()
+
+
+def _across(bar: BarLine, half: float) -> tuple[float, float, float, float]:
+    """Ends of a segment of half-length `half` across the melody line."""
+    a = math.radians(bar.angle)
+    nx, ny = -math.sin(a) * half, math.cos(a) * half
+    x, y = to_mm(bar.x), to_mm(bar.y)
+    return x - nx, y - ny, x + nx, y + ny
+
+
+def _draw_bar_line[S: cairo.Surface](
+    cr: cairo.Context[S], bar: BarLine, space: float
+) -> None:
+    x0, y0, x1, y1 = _across(bar, BAR_LENGTH * space / 2)
+    cr.set_line_width(BAR_WIDTH)
+    cr.move_to(x0, y0)
+    cr.line_to(x1, y1)
+    cr.stroke()

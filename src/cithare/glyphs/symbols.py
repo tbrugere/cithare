@@ -188,6 +188,20 @@ def bbox(symbol: Symbol) -> BBox:
             assert_never(symbol)
 
 
+def core_bbox(symbol: Symbol) -> BBox:
+    """Box of the part the melody line meets: a note's head (not its stem,
+    flag or dots), a rest's glyph. In staff spaces, around the reference
+    point."""
+    match symbol:
+        case NoteSymbol():
+            cx, cy = _centre(symbol.head)
+            return _shift(symbol.head.bbox, -cx, -cy)
+        case RestSymbol():
+            return bbox(replace(symbol, dots=0))
+        case _:
+            assert_never(symbol)
+
+
 # --- Drawing
 
 

@@ -57,6 +57,7 @@ from cithare.layout.geometry import (
     strip_yrange,
 )
 from cithare.layout.instrument import Sheet
+from cithare.layout.marks import bar_lines
 from cithare.layout.placed import ChordLabel, Layout, Placed
 from cithare.layout.text import Font, ink_box
 from cithare.layout.units import Q_, Length, mm, to_mm
@@ -666,7 +667,10 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
             chord_labels.append(
                 ChordLabel(chord.symbol, Q_(x + lx, mm), Q_(y + ly, mm))
             )
-    return Layout(sheet, style.staff_space, placed, chord_labels, style.chord_font)
+    bars = bar_lines(score.bars, score.offsets(), placed, space)
+    return Layout(
+        sheet, style.staff_space, placed, chord_labels, style.chord_font, bars
+    )
 
 
 def _anneal(c: _Compactor, sheet: Sheet, style: Style, page_bottom: float) -> None:

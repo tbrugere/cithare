@@ -1,6 +1,7 @@
-"""Result of the layout: events and chord labels positioned on the sheet."""
+"""Result of the layout: events, chord labels and marks positioned on the
+sheet."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from cithare.glyphs.symbols import Symbol
 from cithare.layout.instrument import Sheet
@@ -30,6 +31,18 @@ class ChordLabel:
 
 
 @dataclass(frozen=True)
+class BarLine:
+    """A short line across the melody line (`cithare.layout.marks`)."""
+
+    x: Length
+    y: Length
+    """Centre, on the melody line."""
+    angle: float
+    """Direction of the melody line there, in degrees, clockwise from the x
+    axis: the bar line is drawn perpendicular to it."""
+
+
+@dataclass(frozen=True)
 class Layout:
     sheet: Sheet
     staff_space: Length
@@ -39,3 +52,4 @@ class Layout:
     labels: list[ChordLabel]
     chord_font: Font
     """The font the labels were measured with."""
+    bars: list[BarLine] = field(default_factory=list[BarLine])

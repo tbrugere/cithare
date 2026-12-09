@@ -281,5 +281,21 @@ Autres choix :
 - Calcul en `float` (mm) dans `cithare.layout.geometry` ; tests de collision
   en O(n²) par position essayée.
 
+### Marques ajoutées après la mise en page (`cithare.layout.marks`)
+
+Les barres de mesure (et, plus bas, les reprises) se placent une fois les
+notes fixées ; elles ne déplacent jamais rien et n'entrent pas dans les
+tests de collision.
+
+**Barres de mesure.** Un petit trait rouge en travers du segment de la
+mélodie, perpendiculaire à lui (`notation-cithare.md`). Les événements
+couvrent tout le temps (les silences comblent les trous), donc une barre
+tombe au début d'un événement : elle va sur le segment qui arrive à cet
+événement. Une position proportionnelle au temps la mettrait donc
+toujours sur la tête de la note ; on la met au **milieu de la partie
+visible** du segment, entre la tête (ou le silence) de départ et celle
+d'arrivée (hampes, crochets et points ignorés). Pas de barre au début du
+morceau, ni dans le dernier événement.
+
 Pistes : d'autres ordres de passe (heuristiques), accélérer les tests de
 collision si les morceaux réels sont lents, repli « écrire plus petit ».

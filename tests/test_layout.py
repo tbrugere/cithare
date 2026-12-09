@@ -1,4 +1,5 @@
 import itertools
+import math
 import random
 from fractions import Fraction
 from pathlib import Path
@@ -21,6 +22,7 @@ from cithare.layout.compact import (
 )
 from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
 from cithare.layout.instrument import Sheet
+from cithare.layout.marks import core_rect
 from cithare.layout.placed import Layout
 from cithare.layout.text import ink_box
 from cithare.layout.units import Q_, mm, to_mm
@@ -219,3 +221,38 @@ def test_fixed_point_has_no_higher_free_place(seed: int) -> None:
             for option in options[i]:
                 assert c._conflict(i, option, y) is not None, (i, y, c.ys[i])
             y -= 0.05
+
+
+def test_bar_lines_on_the_links() -> None:
+    score = read_score(DATA / "tune.abc")
+    layout = lay_out(score, Sheet(leftmost=min(n.pitch for n in score.notes())))
+    offsets = score.offsets()
+    # 3/4, seven measures: no bar line at the start.
+    assert len(layout.bars) == 6
+    space = to_mm(layout.staff_space)
+    for bar, start in zip(layout.bars, score.bars[1:], strict=True):
+        i = offsets.index(start)
+        a, b = layout.placed[i - 1], layout.placed[i]
+        ax, ay, bx, by = (to_mm(v) for v in (a.x, a.y, b.x, b.y))
+        x, y = to_mm(bar.x), to_mm(bar.y)
+        # On the line from a to b, outside both heads, across the line.
+        cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+        assert cross == pytest.approx(0, abs=1e-6)
+        assert min(ay, by) < y < max(ay, by)
+        for r in (core_rect(a, space), core_rect(b, space)):
+            assert not (r.left < x < r.right and r.top < y < r.bottom)
+        assert bar.angle == pytest.approx(math.degrees(math.atan2(by - ay, bx - ax)))
+
+
+def test_bar_lines_need_two_events() -> None:
+    d = Note(Fraction(2), Pitch(62))
+    # Bars at the start and inside the last note: none drawn.
+    layout = lay_out(Score("one", [d], bars=[Fraction(0), Fraction(1)]), Sheet())
+    assert layout.bars == []
+    # Stacked notes: a horizontal bar line, halfway between the heads.
+    layout = lay_out(Score("two", [d, d], bars=[Fraction(0), Fraction(2)]), Sheet())
+    (bar,) = layout.bars
+    space = to_mm(layout.staff_space)
+    top, bottom = (core_rect(p, space) for p in layout.placed)
+    assert bar.angle == pytest.approx(90)
+    assert to_mm(bar.y) == pytest.approx((top.bottom + bottom.top) / 2)
