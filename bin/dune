@@ -1,4 +1,10 @@
 (executable
  (name main)
  (public_name cithare)
+ (modules main)
+ (libraries cithare cairo2))
+
+(executable
+ (name glyph_sheet)
+ (modules glyph_sheet)
  (libraries cithare cairo2))

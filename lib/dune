@@ -1,2 +1,3 @@
 (library
- (name cithare))
+ (name cithare)
+ (libraries cairo2))

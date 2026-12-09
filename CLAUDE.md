@@ -15,6 +15,11 @@ pinned in `dune-workspace`). System deps: `cairo` and `pkgconf` (Homebrew).
     dune exec cithare -- out.pdf   # empty sheet, Cairo smoke test
     dune fmt
 
+`lib/glyphs.ml` is generated from the Bravura SMuFL font (OFL, see
+`lib/GLYPHS_LICENSE`) by `scripts/extract_glyphs.py`; the regeneration
+command is in its header. `dune exec ./bin/glyph_sheet.exe -- out.pdf` draws
+every glyph for a visual check.
+
 ## Docs
 
 - `docs/exploratory_research/notation-cithare.md` — the score format, from

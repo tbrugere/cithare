@@ -38,4 +38,5 @@ let () =
           Alcotest.test_case "cut leaves by right edge" `Quick
             cut_leaves_by_right_edge;
         ] );
+      Test_glyphs.tests;
     ]
