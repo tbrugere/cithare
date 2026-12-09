@@ -1,9 +1,9 @@
-"""Extract music symbol outlines from a SMuFL font into lib/glyphs.ml.
+"""Extract music symbol outlines from a SMuFL font into src/cithare/glyphs.json.
 
 Usage (from the repository root):
 
-    uv run --with fonttools python -I scripts/extract_glyphs.py \\
-        PATH/TO/Bravura.otf PATH/TO/bravura_metadata.json [lib/glyphs.ml]
+    uv run python -I scripts/extract_glyphs.py \\
+        PATH/TO/Bravura.otf PATH/TO/bravura_metadata.json [OUT.json]
 
 The metadata file is the one shipped with the font (named `Bravura.json` in
 the font's repository, `bravura_metadata.json` in older releases).
@@ -15,7 +15,7 @@ which SMuFL puts on the centre staff line of the glyph's usual position (for
 a note head, the line through its middle).
 
 Cubic outlines (CFF) are copied as is; quadratic segments (TrueType) are
-converted to cubics, so the module only ever holds move/line/cubic/close.
+converted to cubics, so the file only ever holds move/line/cubic/close.
 """
 
 import json
@@ -50,23 +50,16 @@ GLYPHS = [
     ("coda", 0xE048),
 ]
 
+OUT_PATH = "src/cithare/glyphs.json"
+
 # How far our outline bounds may differ from the metadata's, in staff spaces.
 BBOX_TOLERANCE = 0.01
 
 
-def ocaml_ident(name):
-    """noteheadBlack -> notehead_black, flag8thUp -> flag_8th_up."""
-    out = []
-    prev = ""
-    for c in name:
-        if c.isupper():
-            out.append("_" + c.lower())
-        elif c.isdigit() and not prev.isdigit():
-            out.append("_" + c)
-        else:
-            out.append(c)
-        prev = c
-    return "".join(out)
+def num(v):
+    """Round to 4 decimals (1/10000 staff space), normalising -0 to 0."""
+    r = round(v, 4)
+    return 0.0 if r == 0 else r
 
 
 class CommandPen(BasePen):
@@ -81,51 +74,53 @@ class CommandPen(BasePen):
         self.commands = []
 
     def pt(self, p):
-        return (p[0] * self.scale, -p[1] * self.scale)
+        return (num(p[0] * self.scale), num(-p[1] * self.scale))
 
-    def _moveTo(self, p):
-        self.commands.append(("Move_to", [self.pt(p)]))
+    def _moveTo(self, pt):
+        self.commands.append(["M", *self.pt(pt)])
 
-    def _lineTo(self, p):
-        self.commands.append(("Line_to", [self.pt(p)]))
+    def _lineTo(self, pt):
+        self.commands.append(["L", *self.pt(pt)])
 
-    def _curveToOne(self, p1, p2, p3):
-        self.commands.append(("Curve_to", [self.pt(p1), self.pt(p2), self.pt(p3)]))
+    def _curveToOne(self, pt1, pt2, pt3):
+        self.commands.append(["C", *self.pt(pt1), *self.pt(pt2), *self.pt(pt3)])
 
     def _closePath(self):
-        self.commands.append(("Close_path", []))
+        self.commands.append(["Z"])
 
     def _endPath(self):
         # An open contour cannot be filled meaningfully; close it anyway.
-        self.commands.append(("Close_path", []))
+        self.commands.append(["Z"])
 
 
-def num(v):
-    s = f"{v:.4f}".rstrip("0").rstrip(".")
-    s = "0" if s in ("-0", "") else s
-    return s if "." in s or "e" in s else s + "."
+def to_json(data):
+    """Indented JSON, but each outline command and each short list on one
+    line, so the file stays readable and diffs stay small."""
 
+    def dump(v, indent):
+        pad = " " * indent
+        if isinstance(v, dict):
+            items = [
+                f"{pad} {json.dumps(k)}: {dump(x, indent + 1).lstrip()}"
+                for k, x in v.items()
+            ]
+            return (
+                pad + "{\n" + ",\n".join(items) + "\n" + pad + "}"
+                if items
+                else pad + "{}"
+            )
+        if isinstance(v, list) and v and isinstance(v[0], (dict, list)):
+            items = [dump(x, indent + 1) for x in v]
+            return pad + "[\n" + ",\n".join(items) + "\n" + pad + "]"
+        return pad + json.dumps(v, ensure_ascii=False)
 
-def point(p):
-    return f"{{x = {num(p[0])}; y = {num(p[1])}}}"
-
-
-def command(cmd):
-    tag, pts = cmd
-    match tag:
-        case "Close_path":
-            return "Close_path"
-        case "Curve_to":
-            return f"Curve_to ({', '.join(point(p) for p in pts)})"
-        case _:
-            return f"{tag} {point(pts[0])}"
+    return dump(data, 0)
 
 
 def check_bbox(name, bbox, meta_bbox):
-    left, top, right, bottom = bbox
     (msw_x, msw_y), (mne_x, mne_y) = meta_bbox["bBoxSW"], meta_bbox["bBoxNE"]
     expected = (msw_x, -mne_y, mne_x, -msw_y)
-    diff = max(abs(a - b) for a, b in zip(bbox, expected))
+    diff = max(abs(a - b) for a, b in zip(bbox, expected, strict=True))
     if diff > BBOX_TOLERANCE:
         sys.exit(f"{name}: bbox {bbox} differs from metadata {expected}")
 
@@ -133,13 +128,19 @@ def check_bbox(name, bbox, meta_bbox):
 def main(font_path, metadata_path, out_path):
     font = TTFont(font_path)
     metadata = json.loads(Path(metadata_path).read_text())
-    upm = font["head"].unitsPerEm
+    # fontTools sets table fields dynamically: no static attribute to see.
+    upm = font["head"].unitsPerEm  # ty: ignore[missing-attribute]
     scale = 4.0 / upm
     is_cff = "CFF " in font or "CFF2" in font
-    print(f"{metadata['fontName']} {metadata['fontVersion']}: "
-          f"{'CFF (cubic)' if is_cff else 'TrueType (quadratic, converted)'}, "
-          f"{upm} units per em", file=sys.stderr)
+    print(
+        f"{metadata['fontName']} {metadata['fontVersion']}: "
+        f"{'CFF (cubic)' if is_cff else 'TrueType (quadratic, converted)'}, "
+        f"{upm} units per em",
+        file=sys.stderr,
+    )
     cmap = font.getBestCmap()
+    if cmap is None:
+        sys.exit("the font has no Unicode cmap")
     glyph_set = font.getGlyphSet()
     hmtx = font["hmtx"]
 
@@ -153,6 +154,8 @@ def main(font_path, metadata_path, out_path):
         glyph_set[gname].draw(pen)
         bounds_pen = BoundsPen(glyph_set)
         glyph_set[gname].draw(bounds_pen)
+        if bounds_pen.bounds is None:
+            sys.exit(f"{name}: empty outline")
         xmin, ymin, xmax, ymax = bounds_pen.bounds
         bbox = (xmin * scale, -ymax * scale, xmax * scale, -ymin * scale)
         check_bbox(name, bbox, metadata["glyphBBoxes"][name])
@@ -160,67 +163,37 @@ def main(font_path, metadata_path, out_path):
         advance = hmtx[gname][0] * scale
         entries.append((name, cp, pen.commands, bbox, anchors, advance))
 
-    lines = [
-        "(* GENERATED FILE, DO NOT EDIT.",
-        f"   Glyph outlines from the {metadata['fontName']} SMuFL font, version "
-        f"{metadata['fontVersion']}",
-        "   (https://github.com/steinbergmedia/bravura), SIL Open Font License 1.1:",
-        "   see lib/GLYPHS_LICENSE.",
-        "   Regenerate with:",
-        "     uv run --with fonttools python -I scripts/extract_glyphs.py \\",
-        "       Bravura.otf bravura_metadata.json lib/glyphs.ml",
-        "   Units: staff spaces, y pointing down, origin at the glyph origin. *)",
-        "",
-        '[@@@ocamlformat "disable"]',
-        "",
-        "type point = {x : float; y : float}",
-        "",
-        "type command =",
-        "  | Move_to of point",
-        "  | Line_to of point",
-        "  | Curve_to of point * point * point",
-        "  | Close_path",
-        "",
-        "type bbox = {left : float; top : float; right : float; bottom : float}",
-        "",
-        "type glyph = {",
-        "  name : string;",
-        "  codepoint : int;",
-        "  outline : command list;",
-        "  bbox : bbox;",
-        "  anchors : (string * point) list;",
-        "  advance : float;",
-        "}",
-        "",
-    ]
-    for name, cp, commands, bbox, anchors, advance in entries:
-        left, top, right, bottom = bbox
-        lines.append(f"let {ocaml_ident(name)} = {{")
-        lines.append(f'  name = "{name}";')
-        lines.append(f"  codepoint = 0x{cp:04X};")
-        lines.append("  outline = [")
-        lines.extend(f"    {command(c)};" for c in commands)
-        lines.append("  ];")
-        lines.append(
-            f"  bbox = {{left = {num(left)}; top = {num(top)}; "
-            f"right = {num(right)}; bottom = {num(bottom)}}};")
-        anchor_items = "; ".join(
-            f'("{a}", {point((v[0], -v[1]))})' for a, v in anchors)
-        lines.append(f"  anchors = [{anchor_items}];")
-        lines.append(f"  advance = {num(advance)};")
-        lines.append("}")
-        lines.append("")
-    lines.append("let all = [")
-    lines.extend(f"  {ocaml_ident(e[0])};" for e in entries)
-    lines.append("]")
-    Path(out_path).write_text("\n".join(lines) + "\n")
+    data = {
+        "comment": (
+            "GENERATED FILE, DO NOT EDIT. Glyph outlines from the "
+            f"{metadata['fontName']} SMuFL font, version {metadata['fontVersion']} "
+            "(https://github.com/steinbergmedia/bravura), SIL Open Font License "
+            "1.1: see GLYPHS_LICENSE. Regenerate with scripts/extract_glyphs.py. "
+            "Units: staff spaces, y pointing down, origin at the glyph origin. "
+            "Outline commands: M x y, L x y, C x1 y1 x2 y2 x3 y3, Z."
+        ),
+        "font": metadata["fontName"],
+        "version": str(metadata["fontVersion"]),
+        "glyphs": [
+            {
+                "name": name,
+                "codepoint": cp,
+                "outline": commands,
+                "bbox": [num(v) for v in bbox],
+                "anchors": {a: [num(v[0]), num(-v[1])] for a, v in anchors},
+                "advance": num(advance),
+            }
+            for name, cp, commands, bbox, anchors, advance in entries
+        ],
+    }
+    Path(out_path).write_text(to_json(data) + "\n")
     print(f"wrote {len(entries)} glyphs to {out_path}", file=sys.stderr)
 
 
 if __name__ == "__main__":
     match sys.argv[1:]:
         case [font_path, metadata_path]:
-            main(font_path, metadata_path, "lib/glyphs.ml")
+            main(font_path, metadata_path, OUT_PATH)
         case [font_path, metadata_path, out_path]:
             main(font_path, metadata_path, out_path)
         case _:

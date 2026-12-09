@@ -1,0 +1,79 @@
+from fractions import Fraction
+
+import pytest
+
+from cithare.model import (
+    Chord,
+    ChordChange,
+    ChordKind,
+    Event,
+    Note,
+    Pitch,
+    PitchClass,
+    Rest,
+    Score,
+    Step,
+)
+
+D4 = Pitch(Step.D, 4)
+
+
+def test_midi() -> None:
+    assert Pitch(Step.C, 4).midi == 60
+    assert Pitch(Step.B, 3, alter=1).midi == 60
+    assert Pitch(Step.A, 4).midi == 69
+
+
+def test_names() -> None:
+    assert Pitch(Step.F, 4, alter=1).name == "F#4"
+    assert Chord(PitchClass(Step.B, -1), ChordKind.SEVENTH).symbol == "Bb7"
+    assert Chord(PitchClass(Step.D), ChordKind.MINOR).symbol == "Dm"
+
+
+def test_event_is_abstract() -> None:
+    with pytest.raises(TypeError):
+        Event(Fraction(1))
+
+
+def test_positive_duration() -> None:
+    with pytest.raises(ValueError):
+        Rest(Fraction(0))
+
+
+def tied_d() -> Score:
+    """A D held 5 beats across a chord change, 3 under Dm and 2 under E."""
+    return Score(
+        "tie",
+        melody=[
+            Note(Fraction(3), D4, tied_to_next=True),
+            Note(Fraction(2), D4),
+            Rest(Fraction(1)),
+        ],
+        chords=[
+            ChordChange(Fraction(0), Chord(PitchClass(Step.D), ChordKind.MINOR)),
+            ChordChange(Fraction(3), Chord(PitchClass(Step.E))),
+        ],
+    )
+
+
+def test_offsets_and_duration() -> None:
+    s = tied_d()
+    assert s.offsets() == [0, 3, 5]
+    assert s.duration == 6
+    assert len(s.notes()) == 2
+    s.validate()
+
+
+def test_tie_to_other_pitch_rejected() -> None:
+    s = Score(
+        "bad", melody=[Note(Fraction(1), D4, tied_to_next=True), Rest(Fraction(1))]
+    )
+    with pytest.raises(ValueError):
+        s.validate()
+
+
+def test_chord_outside_melody_rejected() -> None:
+    s = tied_d()
+    s.chords.append(ChordChange(Fraction(6), Chord(PitchClass(Step.A))))
+    with pytest.raises(ValueError):
+        s.validate()
