@@ -125,23 +125,27 @@ Idée de l'utilisateur.
 La configuration est valide à chaque étape : il n'y a plus d'impasse, et
 plus besoin de retour arrière.
 
-**Première passe limitée.** Si toutes les passes sont libres, les premières
-notes montent très haut et laissent de longues diagonales vers les
-suivantes, encore en bas ; ces diagonales font barrage. Sur deux graines,
-le résultat débordait de la page. La première passe limite donc la
-remontée à 3 interlignes au-dessus de la note précédente
-(`Style.first_sweep_rise`). Les passes suivantes sont libres.
+**Déplacement limité par passe** (heuristique de l'utilisateur). Si les
+passes sont entièrement libres, les premières notes montent très haut et
+laissent de longues diagonales vers les suivantes, encore en bas ; ces
+diagonales font barrage, et deux graines débordaient de la page. Chaque
+passe ne remonte donc une note que de 2 interlignes au plus
+(`Style.max_move`). Une grande pente reste possible, si elle continue de
+payer sur plusieurs passes. Au point fixe, des passes libres terminent.
+(Un premier essai limitait seulement la première passe à 3 interlignes au
+plus au-dessus de la note précédente : moins bon.)
 
 Comparaison sur les marches aléatoires de 60 notes (bas de la dernière
 boîte, en mm, page utile jusqu'à 287) :
 
-| Graine | Glouton + retour arrière | Compaction libre | Compaction, 1re passe à 3 interlignes |
-|---|---|---|---|
-| 1 | 222 | 174 | 174 |
-| 2 | 182 | 113 | 113 |
-| 4 | 274 | 333 (déborde) | 272 |
-| 7 | 201 | 372 (déborde) | 189 |
-| 8 | 254 | 225 | 225 |
+| Graine | Glouton + retour arrière | Compaction libre | 1re passe limitée | 2 interlignes par passe |
+|---|---|---|---|---|
+| 1 | 222 | 174 | 174 | 174 |
+| 2 | 182 | 113 | 113 | 113 |
+| 4 | 274 | 333 (déborde) | 272 | 253 |
+| 7 | 201 | 372 (déborde) | 189 | 161 |
+| 10 | — | 177 | 176 | 167 |
+| Moyenne (11 graines) | — | — | 181 | 176 |
 
 Une marche de 120 notes tient sur les deux tiers de la page, en 3,6 s.
 

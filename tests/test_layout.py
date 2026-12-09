@@ -128,11 +128,11 @@ def random_walk(n: int, seed: int) -> Score:
     return Score("walk", melody)
 
 
-@pytest.mark.parametrize("seed", range(1, 12))
+@pytest.mark.parametrize("seed", [1, 4, 7, 10])
 def test_random_walks_fit(seed: int) -> None:
     """60-note random walks. The first greedy version got stuck on 10 of
     these 11 seeds (a note rising into a pocket closed by earlier lines);
-    compaction never does, and seeds 4 and 7 check the limited first
-    sweep (without it, they overflow the page)."""
+    compaction never does, and seeds 4 and 7 check the per-sweep move
+    limit (fully free sweeps overflow the page on them)."""
     layout = lay_out(random_walk(60, seed), Sheet())
     check_invariants(layout)

@@ -8,11 +8,12 @@ See docs/layout.md.
    box. This start may run past the bottom of the page.
 2. Sweeps: in melody order, move each event to the highest position (any
    of its options) where the whole layout stays valid, checked against
-   every other event, before and after it. The first sweep limits how far
-   an event may rise above the previous one (`Style.first_sweep_rise`):
-   unlimited, early notes shoot up and leave long diagonals that block
-   the following ones. Later sweeps are free. Sweeps repeat until nothing
-   moves or `Style.time_limit` is reached.
+   every other event, before and after it. Each sweep moves an event up
+   by at most `Style.max_move`: unlimited, early notes shoot up and leave
+   long diagonals that block the following ones, while small moves let a
+   steep line appear only if it keeps paying off over several sweeps.
+   Sweeps repeat until nothing moves, then free sweeps finish, all within
+   `Style.time_limit`.
 3. Check that everything fits on the page.
 
 The layout is valid at every step, so there is no dead end: a note cannot
@@ -69,9 +70,11 @@ class Style:
     """Kept free at the bottom of the page, for the string names."""
     step: Length = Q_(0.25, mm)
     """Resolution of the search."""
-    first_sweep_rise: Length | None = Q_(6.6, mm)
-    """How far above the previous event an event may rise during the first
-    sweep (3 staff spaces); None for no limit."""
+    max_move: Length | None = Q_(4.4, mm)
+    """How far an event may move up in one sweep (2 staff spaces), so that
+    no note shoots up at once; later sweeps can move it further if that
+    still helps. Once nothing moves, free sweeps finish the job. None for
+    no limit."""
     max_rise: Length | None = None
     """Hard limit on rising above the previous event, in every sweep; None
     for no limit."""
@@ -96,6 +99,8 @@ class _Compactor:
         self.top = to_mm(style.header)
         self.step = to_mm(style.step)
         self.max_rise = _mm_or_none(style.max_rise)
+        self.max_move: float | None = None
+        """How far an event may move up in one sweep."""
         self.wall0 = to_mm(sheet.wall_y(Q_(0.0, mm)))
         self.wall_slope = (
             to_mm(sheet.wall_y(sheet.page.width)) - self.wall0
@@ -206,9 +211,12 @@ class _Compactor:
     # --- Sweep
 
     def raise_event(self, i: int) -> bool:
-        """Move event i as high as it stays valid. True if it moved."""
+        """Move event i as high as it stays valid, by at most
+        `self.max_move`. True if it moved."""
         current = self.ys[i]
         y = self.top
+        if self.max_move is not None:
+            y = max(y, current - self.max_move)
         while y < current - MOVE_EPS:
             best_jump = math.inf
             for c, option in enumerate(self.options[i]):
@@ -240,17 +248,13 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
     ]
     compactor = _Compactor(sheet, style, xs, options)
     compactor.start()
-    hard = _mm_or_none(style.max_rise)
-    first = _mm_or_none(style.first_sweep_rise)
-    limits = [r for r in (hard, first) if r is not None]
-    compactor.max_rise = min(limits) if limits else None
-    compactor.sweep()
-    compactor.max_rise = hard
     deadline = time.monotonic() + style.time_limit
-    while compactor.sweep():
-        if time.monotonic() > deadline:
-            log.info("layout: time limit reached, keeping the current layout")
-            break
+    for max_move in (_mm_or_none(style.max_move), None):
+        compactor.max_move = max_move
+        while time.monotonic() < deadline and compactor.sweep():
+            pass
+    if time.monotonic() >= deadline:
+        log.info("layout: time limit reached, keeping the current layout")
 
     bottom = to_mm(sheet.page.height) - to_mm(style.footer)
     for i, rects in enumerate(compactor.rects):
