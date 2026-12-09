@@ -2,9 +2,8 @@ from fractions import Fraction
 
 import pytest
 
-from cithare.durations import NoteValue
 from cithare.glyphs import symbols
-from cithare.model import (
+from cithare.music import (
     EVENT_TYPES,
     Chord,
     ChordChange,
@@ -44,9 +43,7 @@ def test_events_are_hashable_values() -> None:
 
 def test_glyph_options() -> None:
     assert Note(Fraction(1), D4).glyph_options() == [symbols.QUARTER_NOTE]
-    assert Note(Fraction(3), D4).glyph_options() == [
-        symbols.note(NoteValue.HALF, dots=1)
-    ]
+    assert Note(Fraction(3), D4).glyph_options() == [symbols.dotted(symbols.HALF_NOTE)]
     assert Rest(Fraction(1)).glyph_options() == [
         symbols.QUARTER_REST,
         symbols.HORIZONTAL_QUARTER_REST,

@@ -17,7 +17,7 @@ import math
 from dataclasses import dataclass, field
 
 from cithare.layout.units import Q_, Angle, Length, degree, mm
-from cithare.model import Pitch, Step
+from cithare.music import Pitch, Step
 
 
 @dataclass(frozen=True)

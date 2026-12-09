@@ -13,7 +13,7 @@ from cithare import config
 from cithare.layout.instrument import Sheet
 from cithare.layout.render import draw_sheet
 from cithare.layout.units import to_pt
-from cithare.model import Pitch
+from cithare.music import Pitch
 
 
 def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:

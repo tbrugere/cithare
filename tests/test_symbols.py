@@ -3,14 +3,13 @@ from fractions import Fraction
 import pytest
 
 from cithare import glyphs
-from cithare.durations import NoteValue, written_value
 from cithare.glyphs import symbols
 from cithare.glyphs.symbols import NoteSymbol, RestSymbol, Symbol, bbox
+from cithare.music.durations import NoteValue, written_value
 
 ALL_SYMBOLS: list[Symbol] = [
-    *(symbols.note(v, d) for v in NoteValue for d in range(3)),
-    *(symbols.rest(v, d) for v in NoteValue for d in range(3)),
-    symbols.HORIZONTAL_QUARTER_REST,
+    *(symbols.dotted(n, d) for n in symbols.NOTES for d in range(3)),
+    *(symbols.dotted(r, d) for r in symbols.RESTS for d in range(3)),
 ]
 
 
@@ -55,7 +54,10 @@ def test_note_stem_goes_up_on_the_right() -> None:
 
 
 def test_dots_widen_to_the_right() -> None:
-    plain, dotted = bbox(symbols.QUARTER_NOTE), bbox(symbols.note(NoteValue.QUARTER, 1))
+    plain, dotted = (
+        bbox(symbols.QUARTER_NOTE),
+        bbox(symbols.dotted(symbols.QUARTER_NOTE)),
+    )
     assert dotted.left == plain.left
     assert dotted.right > plain.right
 
@@ -68,7 +70,7 @@ def test_horizontal_rest_is_wider_than_tall() -> None:
 
 
 def test_kinds() -> None:
-    assert isinstance(symbols.note(NoteValue.EIGHTH), NoteSymbol)
-    assert symbols.note(NoteValue.EIGHTH).flag is glyphs.FLAG_8TH_UP
+    assert isinstance(symbols.EIGHTH_NOTE, NoteSymbol)
+    assert symbols.EIGHTH_NOTE.flag is glyphs.FLAG_8TH_UP
     assert symbols.WHOLE_NOTE.stem_length is None
     assert isinstance(symbols.HORIZONTAL_QUARTER_REST, RestSymbol)

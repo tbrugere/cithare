@@ -35,9 +35,22 @@ Python pour les raisons suivantes :
 | Configuration (géométrie de l'instrument, page) | YAML (PyYAML, `safe_load`), `~/.config/cithare/config.yaml` ; unités écrites en clair (`9 mm`) et lues par Pint |
 | Interface en ligne de commande | argparse ; interface graphique probablement avec Gooey, qui la génère depuis argparse |
 
+## Packages
+
+| Package | Contenu | Dépend de |
+|---|---|---|
+| `cithare.glyphs` | Contours SMuFL (`glyphs.json`, OFL), symboles composés (`symbols.py`) : définition, boîte englobante, dessin Cairo | rien dans le projet |
+| `cithare.music` | Hauteurs, durées (`durations.py`), événements, accords, partition. La table « valeur de note → symbole » est ici : le choix du glyphe appartient à l'événement | `glyphs` |
+| `cithare.layout` | Instrument, page et feuille (`instrument.py`), unités Pint (`units.py`), `Placed`, dessin de la feuille (`render.py`) | `music`, `glyphs` |
+| `cithare` (racine) | CLI et `config.py` | tout |
+
+Les dépendances vont dans un seul sens. `glyphs` ne doit jamais importer
+`music` : ça créerait un import circulaire, puisque `music` importe les
+symboles.
+
 ## Conventions
 
-- **Modèle d'événements** (`cithare.model`) : `Event` est un `Protocol`
+- **Modèle d'événements** (`cithare.music`) : `Event` est un `Protocol`
   (pas d'ABC). `Note` et `Rest` sont des dataclasses figées marquées
   `@isevent`, sans héritage. ty vérifie au décorateur qu'elles satisfont le
   protocole, et le décorateur les enregistre dans `EVENT_TYPES`.

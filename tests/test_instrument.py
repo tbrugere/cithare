@@ -4,7 +4,7 @@ import pytest
 
 from cithare.layout.instrument import Instrument, Sheet
 from cithare.layout.units import Q_, degree, mm, to_mm, to_pt
-from cithare.model import Pitch
+from cithare.music import Pitch
 
 SHEET = Sheet()
 C4, D4, DS4 = Pitch.parse("C4"), Pitch.parse("D4"), Pitch.parse("D#4")

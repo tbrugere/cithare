@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from cithare.glyphs.symbols import Symbol
 from cithare.layout.units import Length
-from cithare.model import Event
+from cithare.music import Event
 
 
 @dataclass(frozen=True)

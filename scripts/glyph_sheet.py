@@ -11,7 +11,6 @@ from pathlib import Path
 import cairo
 
 from cithare import glyphs
-from cithare.durations import NoteValue
 from cithare.glyphs import Glyph, symbols
 from cithare.glyphs.symbols import Placement, draw_glyph
 
@@ -108,12 +107,11 @@ def rotated_rests[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) ->
 def symbol_row[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) -> None:
     """Composite symbols as events produce them, with their bounding box."""
     row: list[symbols.Symbol] = [
-        *(symbols.note(v) for v in NoteValue),
-        symbols.note(NoteValue.HALF, 1),
-        symbols.note(NoteValue.EIGHTH, 2),
-        *(symbols.rest(v) for v in NoteValue),
-        symbols.HORIZONTAL_QUARTER_REST,
-        symbols.rest(NoteValue.QUARTER, 1),
+        *symbols.NOTES,
+        symbols.dotted(symbols.HALF_NOTE),
+        symbols.dotted(symbols.EIGHTH_NOTE, 2),
+        *symbols.RESTS,
+        symbols.dotted(symbols.QUARTER_REST),
     ]
     for i, s in enumerate(row):
         cx = x + (i % 7) * 26

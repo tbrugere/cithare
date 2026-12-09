@@ -41,7 +41,7 @@ ignore = [
 
 [tool.ruff.lint.flake8-bugbear]
 # Pint quantities and frozen dataclasses are treated as immutable values.
-extend-immutable-calls = ["cithare.layout.units.Q_", "cithare.model.Pitch"]
+extend-immutable-calls = ["cithare.layout.units.Q_", "cithare.music.Pitch"]
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/extract_glyphs.py" = ["N802"]  # fontTools pen API names

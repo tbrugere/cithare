@@ -15,9 +15,9 @@ from enum import Enum
 from fractions import Fraction
 from typing import Protocol, Self
 
-from cithare.durations import NoteValue, written_value
 from cithare.glyphs import symbols
 from cithare.glyphs.symbols import Symbol
+from cithare.music.durations import NoteValue, written_value
 
 
 class Step(Enum):
@@ -105,7 +105,7 @@ class Event(Protocol):
     @property
     def duration(self) -> Fraction:
         """In quarter notes; must be writable as a single note (see
-        `cithare.durations.written_value`): longer notes are tied."""
+        `cithare.music.durations.written_value`): longer notes are tied."""
         ...
 
     def glyph_options(self) -> Sequence[Symbol]:
@@ -133,6 +133,22 @@ def isevent[T: type[Event]](klass: T) -> T:
     return klass
 
 
+_NOTE_SYMBOLS = {
+    NoteValue.WHOLE: symbols.WHOLE_NOTE,
+    NoteValue.HALF: symbols.HALF_NOTE,
+    NoteValue.QUARTER: symbols.QUARTER_NOTE,
+    NoteValue.EIGHTH: symbols.EIGHTH_NOTE,
+    NoteValue.SIXTEENTH: symbols.SIXTEENTH_NOTE,
+}
+_REST_SYMBOLS = {
+    NoteValue.WHOLE: symbols.WHOLE_REST,
+    NoteValue.HALF: symbols.HALF_REST,
+    NoteValue.QUARTER: symbols.QUARTER_REST,
+    NoteValue.EIGHTH: symbols.EIGHTH_REST,
+    NoteValue.SIXTEENTH: symbols.SIXTEENTH_REST,
+}
+
+
 def _check_duration(duration: Fraction) -> None:
     if duration <= 0:
         raise ValueError(f"non-positive duration {duration}")
@@ -152,7 +168,8 @@ class Note:
         _check_duration(self.duration)
 
     def glyph_options(self) -> Sequence[Symbol]:
-        return [symbols.note(*written_value(self.duration))]
+        value, dots = written_value(self.duration)
+        return [symbols.dotted(_NOTE_SYMBOLS[value], dots)]
 
     def constraint(self) -> Constraint:
         return OnString(self.pitch)
@@ -172,7 +189,7 @@ class Rest:
                 # Upright, then lying where space is short (as in the examples).
                 return [symbols.QUARTER_REST, symbols.HORIZONTAL_QUARTER_REST]
             case (value, dots):
-                return [symbols.rest(value, dots)]
+                return [symbols.dotted(_REST_SYMBOLS[value], dots)]
 
     def constraint(self) -> Constraint:
         return Free()

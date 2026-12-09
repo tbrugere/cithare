@@ -1,6 +1,6 @@
 """Drawable symbols: what an event looks like on the sheet.
 
-Events (`cithare.model`) list the symbols they accept, by preference; the
+Events (`cithare.music`) list the symbols they accept, by preference; the
 layout picks one; this module knows how to measure and draw it. Symbols are
 built from SMuFL glyphs (`cithare.glyphs`), plus a stem drawn as a line.
 `draw_glyph` draws a single glyph.
@@ -20,7 +20,6 @@ from typing import assert_never
 import cairo
 
 from cithare import glyphs
-from cithare.durations import NoteValue
 from cithare.glyphs import (
     BBox,
     ClosePath,
@@ -75,28 +74,26 @@ HORIZONTAL_QUARTER_REST = RestSymbol(glyphs.REST_QUARTER, angle=90.0)
 EIGHTH_REST = RestSymbol(glyphs.REST_8TH)
 SIXTEENTH_REST = RestSymbol(glyphs.REST_16TH)
 
-_NOTES = {
-    NoteValue.WHOLE: WHOLE_NOTE,
-    NoteValue.HALF: HALF_NOTE,
-    NoteValue.QUARTER: QUARTER_NOTE,
-    NoteValue.EIGHTH: EIGHTH_NOTE,
-    NoteValue.SIXTEENTH: SIXTEENTH_NOTE,
-}
-_RESTS = {
-    NoteValue.WHOLE: WHOLE_REST,
-    NoteValue.HALF: HALF_REST,
-    NoteValue.QUARTER: QUARTER_REST,
-    NoteValue.EIGHTH: EIGHTH_REST,
-    NoteValue.SIXTEENTH: SIXTEENTH_REST,
-}
+NOTES: tuple[NoteSymbol, ...] = (
+    WHOLE_NOTE,
+    HALF_NOTE,
+    QUARTER_NOTE,
+    EIGHTH_NOTE,
+    SIXTEENTH_NOTE,
+)
+RESTS: tuple[RestSymbol, ...] = (
+    WHOLE_REST,
+    HALF_REST,
+    QUARTER_REST,
+    HORIZONTAL_QUARTER_REST,
+    EIGHTH_REST,
+    SIXTEENTH_REST,
+)
 
 
-def note(value: NoteValue, dots: int = 0) -> NoteSymbol:
-    return replace(_NOTES[value], dots=dots)
-
-
-def rest(value: NoteValue, dots: int = 0) -> RestSymbol:
-    return replace(_RESTS[value], dots=dots)
+def dotted[T: (NoteSymbol, RestSymbol)](symbol: T, dots: int = 1) -> T:
+    """`symbol` with `dots` augmentation dots."""
+    return replace(symbol, dots=dots)
 
 
 # --- Geometry
