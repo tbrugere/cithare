@@ -8,11 +8,14 @@ from cithare.music.score import (
     Chord,
     ChordChange,
     ChordKind,
+    Ending,
     Free,
     Note,
     OnString,
     Pitch,
     PitchClass,
+    Repeat,
+    RepeatBar,
     Rest,
     Score,
     Step,
@@ -106,6 +109,21 @@ def test_chord_outside_melody_rejected() -> None:
     s = tied_d()
     s.chords.append(ChordChange(Fraction(6), Chord(PitchClass(Step.A))))
     with pytest.raises(ValueError):
+        s.validate()
+
+
+def test_repeats_and_endings_checked() -> None:
+    s = tied_d()
+    s.repeats = [
+        RepeatBar(Fraction(6), Repeat.END),
+        RepeatBar(Fraction(0), Repeat.START),
+    ]
+    with pytest.raises(ValueError, match="out of order"):
+        s.validate()
+    s.repeats.reverse()
+    s.validate()  # an end repeat at the very end is fine
+    s.endings = [Ending(Fraction(7), "1")]
+    with pytest.raises(ValueError, match="outside"):
         s.validate()
 
 

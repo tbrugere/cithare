@@ -1,6 +1,7 @@
 """Reading scores with music21: MusicXML, ABC, and whatever else it parses.
 
-Only the melody of one part is kept, with its chord symbols. Anything we
+Only the melody of one part is kept, with its chord symbols, bars, repeat
+signs and endings (not expanded). Anything we
 cannot represent yet (polyphony, grace notes, tuplets...) is reported: a
 warning when it can be dropped, an `InputError` when it cannot.
 """
@@ -9,7 +10,7 @@ import logging
 from fractions import Fraction
 from pathlib import Path
 
-from music21 import chord, converter, harmony, note, pitch, stream
+from music21 import bar, chord, converter, harmony, note, pitch, spanner, stream
 
 from cithare.input.measures import MeasureRange
 from cithare.music.durations import split_duration
@@ -17,10 +18,13 @@ from cithare.music.score import (
     Chord,
     ChordChange,
     ChordKind,
+    Ending,
     Event,
     Note,
     Pitch,
     PitchClass,
+    Repeat,
+    RepeatBar,
     Rest,
     Score,
     Step,
@@ -73,6 +77,8 @@ def read_score(
         melody,
         _chords(chosen, end, window),
         _bars(chosen, end, window),
+        _repeats(chosen, end, window),
+        _endings(chosen, end, window),
     )
     score.validate()
     return score
@@ -172,6 +178,53 @@ def _bars(part: stream.Stream, end: Fraction, window: _Window | None) -> list[Fr
         start, stop = window
         starts = {o - start for o in starts if start <= o < stop}
     return sorted(o for o in starts if o < end)
+
+
+def _in_window(offset: Fraction, window: _Window | None) -> Fraction | None:
+    """`offset` from the start of the window, None if outside (its end
+    included: a closing bar line)."""
+    if window is None:
+        return offset
+    start, stop = window
+    return offset - start if start <= offset <= stop else None
+
+
+def _repeats(
+    part: stream.Stream, end: Fraction, window: _Window | None
+) -> list[RepeatBar]:
+    """Repeat signs on the measures' bar lines, within the melody."""
+    found: list[RepeatBar] = []
+    for measure in part.recurse().getElementsByClass(stream.Measure):
+        for barline in (measure.leftBarline, measure.rightBarline):
+            if not isinstance(barline, bar.Repeat):
+                continue
+            # A right bar line's offset is the end of its measure.
+            offset = _in_window(Fraction(barline.getOffsetInHierarchy(part)), window)
+            if offset is None:
+                continue
+            if offset > end:
+                log.warning("repeat sign after the last note ignored")
+                continue
+            kind = Repeat.START if barline.direction == "start" else Repeat.END
+            found.append(RepeatBar(offset, kind))
+    # Sorted by offset, an end before a start (:‖:); once each.
+    order = {Repeat.END: 0, Repeat.START: 1}
+    return sorted(set(found), key=lambda r: (r.offset, order[r.repeat]))
+
+
+def _endings(
+    part: stream.Stream, end: Fraction, window: _Window | None
+) -> list[Ending]:
+    """Where each first, second... ending starts."""
+    found: list[Ending] = []
+    for bracket in part.spannerBundle.getByClass(spanner.RepeatBracket):
+        first = bracket.getFirst()
+        if first is None:
+            continue
+        offset = _in_window(Fraction(first.getOffsetInHierarchy(part)), window)
+        if offset is not None and offset < end:
+            found.append(Ending(offset, str(bracket.number)))
+    return sorted(found, key=lambda e: e.offset)
 
 
 def _melody(part: stream.Stream, window: _Window | None) -> list[Event]:

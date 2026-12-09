@@ -276,6 +276,31 @@ class ChordChange:
     chord: Chord
 
 
+class Repeat(Enum):
+    START = "start"
+    """‖: the repeated passage starts here."""
+    END = "end"
+    """:‖ go back to the last start (or to the beginning)."""
+
+
+@dataclass(frozen=True)
+class RepeatBar:
+    """A repeat sign, as written: repeats are not expanded."""
+
+    offset: Fraction
+    """From the start of the melody, in quarter notes: a measure boundary."""
+    repeat: Repeat
+
+
+@dataclass(frozen=True)
+class Ending:
+    """Start of a first, second... ending (volta)."""
+
+    offset: Fraction
+    number: str
+    """As printed: "1", "2", "1, 2"."""
+
+
 @dataclass
 class Score:
     title: str
@@ -283,6 +308,9 @@ class Score:
     chords: list[ChordChange] = field(default_factory=list[ChordChange])
     bars: list[Fraction] = field(default_factory=list[Fraction])
     """Start of each measure, in quarter notes; empty if unknown."""
+    repeats: list[RepeatBar] = field(default_factory=list[RepeatBar])
+    """In order; a start and an end may share an offset (:‖:)."""
+    endings: list[Ending] = field(default_factory=list[Ending])
 
     def offsets(self) -> list[Fraction]:
         """Start of each melody event, in quarter notes."""
@@ -318,3 +346,9 @@ class Score:
             raise ValueError("chord change outside the melody")
         if self.bars != sorted(set(self.bars)):
             raise ValueError("bars out of order")
+        for what, marks in (("repeat", self.repeats), ("ending", self.endings)):
+            offsets = [m.offset for m in marks]
+            if offsets != sorted(offsets):
+                raise ValueError(f"{what}s out of order")
+            if any(not 0 <= o <= self.duration for o in offsets):
+                raise ValueError(f"{what} outside the melody")

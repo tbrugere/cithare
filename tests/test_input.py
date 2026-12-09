@@ -11,6 +11,7 @@ from cithare.music.score import (
     Note,
     Pitch,
     PitchClass,
+    Repeat,
     Rest,
     Score,
     Step,
@@ -207,3 +208,22 @@ def test_abc_measures_count_from_1_without_pickup() -> None:
     assert [n.pitch.name_with_octave for n in s.notes()] == ["C4", "E4", "G4"]
     xml = read_score(DATA / "tune.musicxml", measures=MeasureRange(1, 1))
     assert xml.duration == 4
+
+
+def test_repeats_and_endings() -> None:
+    abc = read_score(DATA / "repeats.abc")
+    start, end = Repeat.START, Repeat.END
+    assert [(r.offset, r.repeat) for r in abc.repeats] == [
+        (0, start),
+        (8, end),
+        (10, start),
+        (18, end),
+    ]
+    assert [(e.offset, e.number) for e in abc.endings] == [(6, "1"), (8, "2")]
+    xml = read_score(DATA / "navigation.musicxml")
+    assert [(r.offset, r.repeat) for r in xml.repeats] == [(0, start), (4, end)]
+    assert [(e.offset, e.number) for e in xml.endings] == [(2, "1"), (4, "2")]
+    assert read_score(DATA / "tune.abc").repeats == []
+    part = read_score(DATA / "repeats.abc", measures=MeasureRange(4, 6))
+    assert [(r.offset, r.repeat) for r in part.repeats] == [(2, end), (4, start)]
+    assert [(e.offset, e.number) for e in part.endings] == [(0, "1"), (2, "2")]
