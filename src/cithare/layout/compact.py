@@ -107,6 +107,12 @@ class _Compactor:
         self.max_rise = _mm_or_none(style.max_rise)
         self.max_move: float | None = None
         """How far an event may move up in one sweep."""
+        # Skipping attempts that cannot succeed (see raise_event).
+        self._clock = 0
+        self._moved_at = [0] * len(xs)
+        self._tried_at = [0] * len(xs)
+        self._blocked_by: list[set[int] | None] = [None] * len(xs)
+        self._blockers: set[int] = set()
         self.wall0 = to_mm(sheet.wall_y(Q_(0.0, mm)))
         self.wall_slope = (
             to_mm(sheet.wall_y(sheet.page.width)) - self.wall0
@@ -172,6 +178,7 @@ class _Compactor:
                 for r in rects:
                     if r.overlaps(other):
                         jump = max(jump, other.bottom - r.top)
+                        self._blockers.add(j)
         return jump
 
     def _lines_clear(self, i: int, rects: tuple[Rect, ...], ref: Pt) -> bool:
@@ -213,9 +220,10 @@ class _Compactor:
             ):
                 continue
             a, b = (x0, y0), (x1, y1)
-            if any(segment_hits_rect(a, b, r) for r in rects):
-                return False
-            if any(segments_cross(p, q, a, b) for _, p, q in own):
+            if any(segment_hits_rect(a, b, r) for r in rects) or any(
+                segments_cross(p, q, a, b) for _, p, q in own
+            ):
+                self._blockers.update((k, k + 1))
                 return False
         return True
 
@@ -228,6 +236,7 @@ class _Compactor:
                 if moving.apart(r):
                     continue
                 if any(j != end and segment_hits_rect(p, q, r) for end, p, q in own):
+                    self._blockers.add(j)
                     return False
         return True
 
@@ -249,7 +258,34 @@ class _Compactor:
 
     def raise_event(self, i: int) -> bool:
         """Move event i as high as it stays valid, by at most
-        `self.max_move`. True if it moved."""
+        `self.max_move`. True if it moved.
+
+        A failed attempt records the events that blocked it (a box it
+        overlapped, or an end of a line it crossed), plus its two
+        neighbours, which fix its own lines. If none of them has moved
+        since, every height tried fails the same way: skip the attempt."""
+        blockers = self._blocked_by[i]
+        if blockers is not None and all(
+            self._moved_at[j] < self._tried_at[i] for j in blockers
+        ):
+            return False
+        self._clock += 1
+        self._tried_at[i] = self._clock
+        self._blockers = {j for j in (i - 1, i + 1) if 0 <= j < len(self.xs)}
+        moved = self._raise(i)
+        if moved:
+            self._clock += 1
+            self._moved_at[i] = self._clock
+            self._blocked_by[i] = None
+        else:
+            self._blocked_by[i] = self._blockers
+        return moved
+
+    def forget_blockers(self) -> None:
+        """Retry everything, e.g. when the move limit changes."""
+        self._blocked_by = [None] * len(self.xs)
+
+    def _raise(self, i: int) -> bool:
         current = self.ys[i]
         y = self.top
         if self.max_move is not None:
@@ -288,6 +324,7 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
     deadline = time.monotonic() + style.time_limit
     for max_move in (_mm_or_none(style.max_move), None):
         compactor.max_move = max_move
+        compactor.forget_blockers()
         while time.monotonic() < deadline and compactor.sweep():
             pass
     if time.monotonic() >= deadline:
