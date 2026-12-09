@@ -30,3 +30,10 @@ every glyph for a visual check.
 ## Rules
 
 - `exemples/` holds copyrighted scores: never commit, copy or quote them.
+
+## License
+
+CeCILL-B (`LICENSE` in French, `LICENSE.en` in English), except
+`lib/glyphs.ml`, which derives from the Bravura font and stays under the SIL
+OFL 1.1 (`lib/GLYPHS_LICENSE`). The OFL does not apply to the PDFs Cithare
+produces.
