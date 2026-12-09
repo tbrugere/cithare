@@ -14,6 +14,7 @@ pycairo has to build from source).
     uv run ruff check . && uv run ruff format .
     uv run cithare tests/data/tune.abc out.pdf     # ABC, MusicXML, ...
     uv run cithare score.musicxml out.pdf --leftmost D4 --config my.yaml --part 1
+    uv run cithare song.abc verse.pdf --measures 9-16   # one verse (also 9-, -16)
 
 Instrument geometry (lowest note, string spacing, wall angle, lowest string
 length) and page settings live in `~/.config/cithare/config.yaml`; format in

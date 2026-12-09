@@ -9,6 +9,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from cithare import config
+from cithare.input.measures import MeasureRange
 from cithare.input.reader import InputError, read_score
 from cithare.layout.compact import LayoutError, lay_out
 from cithare.layout.instrument import Sheet
@@ -51,6 +52,15 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         help="part holding the melody, from 0, counting only parts with "
         "notes (default: 0)",
     )
+    parser.add_argument(
+        "--measures",
+        type=MeasureRange.parse,
+        default=None,
+        metavar="A-B",
+        help="engrave measures A to B only (also A-, -B, or A alone), numbered "
+        "from 1 as in the file, a pickup being 0; repeats are not expanded "
+        "(default: all)",
+    )
     return parser
 
 
@@ -60,12 +70,13 @@ def main(
     config_path: Path | None,
     leftmost: Pitch | None,
     part: int,
+    measures: MeasureRange | None,
 ) -> None:
     """Read `score_path`, lay it out and write the PDF to `output`."""
     logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
     try:
         conf = config.load(config_path)
-        score = read_score(score_path, part)
+        score = read_score(score_path, part, measures)
         if leftmost is None:
             leftmost = min(n.pitch for n in score.notes())
         sheet = Sheet(conf.instrument, conf.page, leftmost=leftmost)
@@ -92,4 +103,5 @@ def run() -> None:
         arguments.config,
         arguments.leftmost,
         arguments.part,
+        arguments.measures,
     )
