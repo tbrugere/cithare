@@ -47,13 +47,18 @@ class PitchClass:
         )
 
 
-@dataclass(frozen=True)
-class Pitch:
-    """A spelled pitch. C4 is middle C (MIDI 60)."""
+_SHARP_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
-    step: Step
-    octave: int
-    alter: int = 0
+
+@dataclass(frozen=True, order=True)
+class Pitch:
+    """A sounding pitch, as a MIDI number: C4 (middle C) is 60.
+
+    Spelling is not kept: on the zither only the string matters, and string
+    names use sharps (A#, not Bb).
+    """
+
+    midi: int
 
     @classmethod
     def parse(cls, text: str) -> Self:
@@ -63,19 +68,28 @@ class Pitch:
             raise ValueError(f"not a pitch: {text!r} (expected e.g. C4, F#3, Bb5)")
         step, accidentals, octave = m.groups()
         alter = len(accidentals) if "#" in accidentals else -len(accidentals)
-        return cls(Step[step], int(octave), alter)
+        return cls(12 * (int(octave) + 1) + Step[step].value + alter)
 
     @property
-    def midi(self) -> int:
-        return 12 * (self.octave + 1) + self.step.value + self.alter
-
-    @property
-    def pitch_class(self) -> PitchClass:
-        return PitchClass(self.step, self.alter)
+    def octave(self) -> int:
+        return self.midi // 12 - 1
 
     @property
     def name(self) -> str:
-        return f"{self.pitch_class.name}{self.octave}"
+        """Without octave, with sharps: "A#"."""
+        return _SHARP_NAMES[self.midi % 12]
+
+    @property
+    def name_with_octave(self) -> str:
+        return f"{self.name}{self.octave}"
+
+    @property
+    def is_natural(self) -> bool:
+        """True for the white keys: C, D, E, F, G, A, B."""
+        return "#" not in self.name
+
+    def __add__(self, semitones: int) -> "Pitch":
+        return Pitch(self.midi + semitones)
 
 
 @dataclass(frozen=True)
@@ -252,7 +266,9 @@ class Score:
                     case Note(pitch=p) if p.midi == event.pitch.midi:
                         pass
                     case _:
-                        raise ValueError(f"{event.pitch.name} tied to {following!r}")
+                        raise ValueError(
+                            f"{event.pitch.name_with_octave} tied to {following!r}"
+                        )
         offsets = [c.offset for c in self.chords]
         if offsets != sorted(offsets):
             raise ValueError("chord changes out of order")

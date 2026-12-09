@@ -4,7 +4,7 @@ import pytest
 
 from cithare.glyphs import smufl, symbols
 from cithare.glyphs.symbols import NoteSymbol, RestSymbol, Symbol, bbox
-from cithare.music.durations import NoteValue, written_value
+from cithare.music.durations import NoteValue, split_duration, written_value
 
 ALL_SYMBOLS: list[Symbol] = [
     *(symbols.dotted(n, d) for n in symbols.NOTES for d in range(3)),
@@ -73,3 +73,25 @@ def test_kinds() -> None:
     assert symbols.EIGHTH_NOTE.flag is smufl.FLAG_8TH_UP
     assert symbols.WHOLE_NOTE.stem_length is None
     assert isinstance(symbols.HORIZONTAL_QUARTER_REST, RestSymbol)
+
+
+@pytest.mark.parametrize(
+    ("duration", "parts"),
+    [
+        (Fraction(1), [Fraction(1)]),
+        (Fraction(5), [Fraction(4), Fraction(1)]),
+        (Fraction(9, 2), [Fraction(4), Fraction(1, 2)]),
+        (Fraction(11, 4), [Fraction(2), Fraction(3, 4)]),
+    ],
+)
+def test_split_duration(duration: Fraction, parts: list[Fraction]) -> None:
+    assert split_duration(duration) == parts
+    assert sum(parts) == duration
+    for p in parts:
+        written_value(p)
+
+
+@pytest.mark.parametrize("duration", [Fraction(1, 3), Fraction(1, 8), Fraction(0)])
+def test_split_duration_impossible(duration: Fraction) -> None:
+    with pytest.raises(ValueError):
+        split_duration(duration)

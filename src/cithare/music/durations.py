@@ -32,3 +32,34 @@ def written_value(duration: Fraction) -> tuple[NoteValue, int]:
         except ValueError:
             continue
     raise ValueError(f"duration {duration} cannot be written as one note")
+
+
+def _writable_durations() -> list[Fraction]:
+    """Every single-note duration, longest first."""
+    return sorted(
+        {
+            v.value * (2 - Fraction(1, 2**d))
+            for v in NoteValue
+            for d in range(MAX_DOTS + 1)
+        },
+        reverse=True,
+    )
+
+
+def split_duration(duration: Fraction) -> list[Fraction]:
+    """Split `duration` into single-note durations to tie, longest first:
+    5 quarter notes give [4, 1].
+
+    Raises ValueError if no exact split exists (tuplets, 32nd notes...).
+    """
+    if duration <= 0:
+        raise ValueError(f"non-positive duration {duration}")
+    parts: list[Fraction] = []
+    rest = duration
+    for d in _writable_durations():
+        while rest >= d:
+            parts.append(d)
+            rest -= d
+    if rest:
+        raise ValueError(f"duration {duration} cannot be written with tied notes")
+    return parts

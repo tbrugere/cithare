@@ -17,7 +17,7 @@ import math
 from dataclasses import dataclass, field
 
 from cithare.layout.units import Q_, Angle, Length, degree, mm
-from cithare.music.score import Pitch, Step
+from cithare.music.score import Pitch
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class Point:
 
 @dataclass(frozen=True)
 class Instrument:
-    lowest_note: Pitch = Pitch(Step.C, 4)
+    lowest_note: Pitch = Pitch(60)  # C4
     """Pitch of the leftmost (longest) melody string. Octave to check."""
     string_spacing: Length = Q_(9.0, mm)
     wall_angle: Angle = Q_(57.0, degree)
@@ -42,8 +42,8 @@ class Instrument:
         index = pitch.midi - self.lowest_note.midi
         if index < 0:
             raise ValueError(
-                f"{pitch.name} is below the instrument's lowest note "
-                f"{self.lowest_note.name}"
+                f"{pitch.name_with_octave} is below the instrument's lowest note "
+                f"{self.lowest_note.name_with_octave}"
             )
         return index
 

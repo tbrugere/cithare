@@ -18,17 +18,21 @@ from cithare.music.score import (
     Step,
 )
 
-D4 = Pitch(Step.D, 4)
+D4 = Pitch(62)
 
 
 def test_midi() -> None:
-    assert Pitch(Step.C, 4).midi == 60
-    assert Pitch(Step.B, 3, alter=1).midi == 60
-    assert Pitch(Step.A, 4).midi == 69
+    assert Pitch.parse("C4").midi == 60
+    assert Pitch.parse("B#3").midi == 60
+    assert Pitch.parse("A4").midi == 69
 
 
 def test_names() -> None:
-    assert Pitch(Step.F, 4, alter=1).name == "F#4"
+    assert Pitch.parse("Gb4").name == "F#"
+    assert Pitch.parse("Gb4").name_with_octave == "F#4"
+    assert Pitch.parse("E4").is_natural
+    assert not Pitch.parse("Eb4").is_natural
+    assert Pitch.parse("C-1").midi == 0
     assert Chord(PitchClass(Step.B, -1), ChordKind.SEVENTH).symbol == "Bb7"
     assert Chord(PitchClass(Step.D), ChordKind.MINOR).symbol == "Dm"
 
@@ -106,9 +110,9 @@ def test_chord_outside_melody_rejected() -> None:
 
 
 def test_parse_pitch() -> None:
-    assert Pitch.parse("C4") == Pitch(Step.C, 4)
-    assert Pitch.parse("F#3") == Pitch(Step.F, 3, alter=1)
-    assert Pitch.parse("Bb5") == Pitch(Step.B, 5, alter=-1)
+    assert Pitch.parse("C4") == Pitch(60)
+    assert Pitch.parse("F#3") == Pitch(54)
+    assert Pitch.parse("Bb5") == Pitch.parse("A#5") == Pitch(82)
     for bad in ("H4", "C", "C#b4", "c4"):
         with pytest.raises(ValueError):
             Pitch.parse(bad)
