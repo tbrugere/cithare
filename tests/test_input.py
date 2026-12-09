@@ -111,3 +111,10 @@ def test_unreadable_file(tmp_path: Path) -> None:
 def test_missing_part() -> None:
     with pytest.raises(InputError, match="no part 3"):
         read_score(DATA / "tune.abc", part=3)
+
+
+def test_bars_are_read() -> None:
+    abc = read_score(DATA / "tune.abc")
+    assert abc.bars == [Fraction(3 * k) for k in range(7)]
+    xml = read_score(DATA / "tune.musicxml")
+    assert xml.bars == [Fraction(0), Fraction(4), Fraction(8)]

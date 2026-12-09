@@ -147,6 +147,39 @@ boîte, en mm, page utile jusqu'à 287) :
 | 10 | — | 177 | 176 | 167 |
 | Moyenne (11 graines) | — | — | 181 | 176 |
 
+**Accélérations** (positions identiques à chaque étape) :
+
+- Préfiltre par boîtes englobantes : avant les tests exacts, on compare
+  avec la boîte de ce qui bouge ; presque toute la page est écartée en
+  quatre comparaisons.
+- Bloquants mémorisés (idée de l'utilisateur) : un essai raté note ce qui
+  l'a bloqué, ramené à des indices de notes (une boîte, c'est sa note ; un
+  trait, ses deux extrémités ; plus les deux voisines, qui fixent les
+  traits de la note). Si aucun n'a bougé depuis, l'essai est sauté : chaque
+  hauteur échouerait de la même façon.
+
+**Blocs** (idée de l'utilisateur). Quand plus aucune note ne bouge seule,
+on essaie de remonter d'un seul tenant, depuis chaque début de mesure :
+tout jusqu'à la fin, sinon la phrase (`Style.phrase`, 4 mesures : les
+fichiers ne marquent pas les phrases), sinon la mesure. L'intérieur du
+bloc ne change pas ; on ne vérifie que le bloc contre le reste et ses deux
+traits de liaison. Essayés à chaque passe, les blocs ralentissaient (3 s
+au lieu de 0,9 s pour Moon River) et menaient parfois à un moins bon
+résultat (231 mm au lieu de 215) ; au point fixe, ils ne coûtent presque
+rien et débloquent parfois (Scarborough Fair : 227 → 216 mm).
+
+Mesures sur des transcriptions Wikifonia (`exemples/abc/`, non committés ;
+transposées pour commencer au Do4 de l'instrument) :
+
+| Morceau | Événements | Temps | Bas |
+|---|---|---|---|
+| Scarborough Fair | 71 | 1,0 s | 216 mm |
+| Moon River | 89 | 1,1 s | 215 mm |
+| Yesterday | 100 | 0,9 s | 250 mm |
+| El Condor Pasa | 133 | 0,6 s | 200 mm |
+| La vie en rose | 134 | 3 s | déborde (note 110) |
+| The Sound of Silence (4 couplets) | 274 | 10 s (limite) | déborde |
+
 Une marche de 120 notes tient sur les deux tiers de la page, en 3,6 s.
 
 **Remontée** : pas de limite par défaut (`Style.max_rise = None`). Selon

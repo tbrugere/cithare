@@ -241,6 +241,8 @@ class Score:
     title: str
     melody: list[Event] = field(default_factory=list[Event])
     chords: list[ChordChange] = field(default_factory=list[ChordChange])
+    bars: list[Fraction] = field(default_factory=list[Fraction])
+    """Start of each measure, in quarter notes; empty if unknown."""
 
     def offsets(self) -> list[Fraction]:
         """Start of each melody event, in quarter notes."""
@@ -274,3 +276,5 @@ class Score:
             raise ValueError("chord changes out of order")
         if any(not 0 <= o < self.duration for o in offsets):
             raise ValueError("chord change outside the melody")
+        if self.bars != sorted(set(self.bars)):
+            raise ValueError("bars out of order")

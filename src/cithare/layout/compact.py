@@ -33,10 +33,13 @@ with its chord label on the right, then on the left. Valid means:
 Computation is in millimetres with plain floats (see `geometry`).
 """
 
+import bisect
+import itertools
 import logging
 import math
 import time
 from dataclasses import dataclass, field
+from fractions import Fraction
 
 from cithare.glyphs.symbols import Symbol, bbox
 from cithare.layout.geometry import (
@@ -84,6 +87,12 @@ class Style:
     max_rise: Length | None = None
     """Hard limit on rising above the previous event, in every sweep; None
     for no limit."""
+    block_rise: Length = Q_(4.4, mm)
+    """How far above the previous event a moved block may bring its first
+    event (2 staff spaces); bounds the search."""
+    phrase: int = 4
+    """Measures per phrase, for block moves (phrases are not marked in
+    the input; 4 measures suits most songs)."""
     time_limit: float = 10.0
     """Seconds of sweeping before keeping the current (valid) layout."""
 
@@ -122,6 +131,11 @@ class _Compactor:
         self.choice = [0] * len(xs)
         self.ys = [0.0] * len(xs)
         self.rects: list[tuple[Rect, ...]] = [() for _ in xs]
+        self.block_rise = to_mm(style.block_rise)
+        self.block_ends: dict[int, list[int]] = {}
+        """For an event starting a measure, the ends (exclusive) of the
+        blocks to try from it: the end of the score, of the phrase, of the
+        measure."""
 
     # --- State
 
@@ -304,10 +318,62 @@ class _Compactor:
         return False
 
     def sweep(self) -> bool:
+        """Raise each event. When no event moves on its own any more, try
+        whole blocks from each measure start: up to the end, else the
+        phrase, else the measure."""
         moved = False
         for i in range(len(self.xs)):
             moved |= self.raise_event(i)
+        if moved:
+            return True
+        for i, ends in self.block_ends.items():
+            for end in ends:
+                if self.raise_block(i, end):
+                    moved = True
+                    break
         return moved
+
+    # --- Blocks
+
+    def raise_block(self, lo: int, hi: int) -> bool:
+        """Move events lo..hi-1 up together, as high as the layout stays
+        valid, their first event at most `block_rise` above the previous
+        one. Inside the block nothing changes, so only what links it to
+        the rest is checked. True if it moved."""
+        if lo == 0:
+            return False
+        rise = self.block_rise
+        if self.max_rise is not None:
+            rise = min(rise, self.max_rise)
+        dy = self.ys[lo - 1] - rise - self.ys[lo]
+        dy = max(
+            dy, self.top - min(r.top for j in range(lo, hi) for r in self.rects[j])
+        )
+        while dy < -MOVE_EPS:
+            jump = self._block_conflict(lo, hi, dy)
+            if jump is None:
+                for j in range(lo, hi):
+                    self._set(j, self.choice[j], self.ys[j] + dy)
+                    self._clock += 1
+                    self._moved_at[j] = self._clock
+                    self._blocked_by[j] = None
+                return True
+            if math.isinf(jump):
+                return False
+            dy += max(jump, self.step / 10)
+        return False
+
+    def _block_conflict(self, lo: int, hi: int, dy: float) -> float | None:
+        """None if the block lo..hi-1 fits moved by dy; else how far down
+        to look next."""
+        block = _Block(self, lo, hi, dy)
+        jump = self._zone_jump(tuple(r for _, r in block.rects))
+        if jump != 0:
+            return jump
+        jump = block.overlap_jump()
+        if jump > 0:
+            return jump
+        return None if block.lines_clear() else self.step
 
 
 def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
@@ -320,6 +386,7 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
         for i, event in enumerate(score.melody)
     ]
     compactor = _Compactor(sheet, style, xs, options)
+    compactor.block_ends = _block_ends(score, style.phrase)
     compactor.start()
     deadline = time.monotonic() + style.time_limit
     for max_move in (_mm_or_none(style.max_move), None):
@@ -352,6 +419,110 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
                 ChordLabel(chord.symbol, Q_(x + lx, mm), Q_(y + ly, mm))
             )
     return Layout(sheet, style.staff_space, placed, chord_labels, style.chord_font)
+
+
+class _Block:
+    """Events lo..hi-1 of a compactor, moved up together by dy (< 0), and
+    the two links (lines) that join them to the rest."""
+
+    def __init__(self, c: _Compactor, lo: int, hi: int, dy: float) -> None:
+        self.c, self.lo, self.hi = c, lo, hi
+        n = len(c.xs)
+        self.rects = [
+            (j, r.shifted(0.0, dy)) for j in range(lo, hi) for r in c.rects[j]
+        ]
+        self.box = bounding([], tuple(r for _, r in self.rects))
+        pts = [(c.xs[j], c.ys[j] + dy) for j in range(lo, hi)]
+        self.segments = list(itertools.pairwise(pts))
+        self.links: list[tuple[int, Pt, Pt]] = [(lo - 1, c._ref(lo - 1), pts[0])]
+        if hi < n:
+            self.links.append((hi, pts[-1], c._ref(hi)))
+        ends = [p for _, a, b in self.links for p in (a, b)]
+        self.moving = bounding(ends, (self.box,))
+        self.outside = [j for j in range(n) if j < lo or j >= hi]
+
+    def overlap_jump(self) -> float:
+        jump = 0.0
+        for j in self.outside:
+            for other in self.c.rects[j]:
+                if self.box.apart(other):
+                    continue
+                for _, r in self.rects:
+                    if r.overlaps(other):
+                        jump = max(jump, other.bottom - r.top)
+        return jump
+
+    def lines_clear(self) -> bool:
+        return not (
+            self._outside_lines_hit()
+            or self._lines_hit_outside_boxes()
+            or self._links_hit_inside()
+        )
+
+    def _outside_lines_hit(self) -> bool:
+        """Outside lines against the block's boxes, lines and links."""
+        c = self.c
+        for k in range(len(c.xs) - 1):
+            if self.lo - 1 <= k < self.hi:
+                continue  # inside, or a link
+            a, b = c._ref(k), c._ref(k + 1)
+            if self.moving.apart(bounding([a, b])):
+                continue
+            if (
+                any(segment_hits_rect(a, b, r) for _, r in self.rects)
+                or any(segments_cross(p, q, a, b) for p, q in self.segments)
+                or any(segments_cross(p, q, a, b) for _, p, q in self.links)
+            ):
+                return True
+        return False
+
+    def _lines_hit_outside_boxes(self) -> bool:
+        """The block's lines and links against outside boxes."""
+        for j in self.outside:
+            for r in self.c.rects[j]:
+                if self.moving.apart(r):
+                    continue
+                if any(segment_hits_rect(p, q, r) for p, q in self.segments) or any(
+                    j != end and segment_hits_rect(p, q, r) for end, p, q in self.links
+                ):
+                    return True
+        return False
+
+    def _links_hit_inside(self) -> bool:
+        """Links against the inside of the block, and each other."""
+        for end, p, q in self.links:
+            near = self.lo if end == self.lo - 1 else self.hi - 1
+            if any(j != near and segment_hits_rect(p, q, r) for j, r in self.rects):
+                return True
+            if any(segments_cross(p, q, a, b) for a, b in self.segments):
+                return True
+        if len(self.links) == 2:
+            (_, a, b), (_, c, d) = self.links
+            return segments_cross(a, b, c, d)
+        return False
+
+
+def _block_ends(score: Score, phrase: int) -> dict[int, list[int]]:
+    """Event index starting each measure -> ends of the blocks from there
+    (score, phrase, measure; distinct, longest first)."""
+    offsets = score.offsets()
+    end = score.duration
+    bars = score.bars or [Fraction(4 * k) for k in range(int(end // 4) + 1)]
+    firsts: list[int] = []
+    for bar in bars:
+        i = bisect.bisect_left(offsets, bar)
+        if i < len(offsets) and (not firsts or firsts[-1] != i):
+            firsts.append(i)
+    n = len(offsets)
+    result: dict[int, list[int]] = {}
+    for m, i in enumerate(firsts):
+        ends = [n]
+        for count in (phrase, 1):
+            e = firsts[m + count] if m + count < len(firsts) else n
+            if e not in ends:
+                ends.append(e)
+        result[i] = ends
+    return result
 
 
 def _mm_or_none(length: Length | None) -> float | None:

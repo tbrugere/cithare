@@ -8,7 +8,7 @@ import pytest
 from cithare import main
 from cithare.glyphs.symbols import bbox
 from cithare.input.reader import read_score
-from cithare.layout.compact import LayoutError, Style, lay_out
+from cithare.layout.compact import LayoutError, Style, _block_ends, lay_out
 from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Layout
@@ -136,3 +136,17 @@ def test_random_walks_fit(seed: int) -> None:
     limit (fully free sweeps overflow the page on them)."""
     layout = lay_out(random_walk(60, seed), Sheet())
     check_invariants(layout)
+
+
+def test_block_ends() -> None:
+    quarter = Note(Fraction(1), Pitch(60))
+    half = Note(Fraction(2), Pitch(62))
+    # 2/4: measures start at events 0, 2, 3, 5; phrase of 2 measures.
+    melody: list[Event] = [quarter, quarter, half, quarter, quarter, half]
+    score = Score("b", melody, bars=[Fraction(2 * k) for k in range(4)])
+    assert _block_ends(score, phrase=2) == {
+        0: [6, 3, 2],
+        2: [6, 5, 3],
+        3: [6, 5],
+        5: [6],
+    }

@@ -56,7 +56,9 @@ def read_score(path: Path, part: int = 0) -> Score:
     except InputError as e:
         raise InputError(f"{path}: {e}") from e
     end = sum((e.duration for e in melody), Fraction(0))
-    score = Score(_title(parsed, path), melody, _chords(chosen, end))
+    score = Score(
+        _title(parsed, path), melody, _chords(chosen, end), _bars(chosen, end)
+    )
     score.validate()
     return score
 
@@ -104,6 +106,15 @@ def _pieces(duration: Fraction, element: note.GeneralNote) -> list[Fraction]:
             f"{_where(element)}: duration {duration} cannot be written "
             "(tuplets and notes shorter than a 16th are not supported yet)"
         ) from e
+
+
+def _bars(part: stream.Stream, end: Fraction) -> list[Fraction]:
+    """Start of each measure (once, even across voices), before the end."""
+    starts = {
+        Fraction(m.getOffsetInHierarchy(part))
+        for m in part.recurse().getElementsByClass(stream.Measure)
+    }
+    return sorted(o for o in starts if o < end)
 
 
 def _melody(part: stream.Stream) -> list[Event]:
