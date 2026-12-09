@@ -12,8 +12,8 @@ pycairo has to build from source).
     uv run pytest
     uv run ty check
     uv run ruff check . && uv run ruff format .
-    uv run cithare out.pdf          # empty sheet, Cairo smoke test
-    uv run cithare --leftmost D4 --config my.yaml out.pdf
+    uv run cithare tests/data/tune.abc out.pdf     # ABC, MusicXML, ...
+    uv run cithare score.musicxml out.pdf --leftmost D4 --config my.yaml --part 1
 
 Instrument geometry (lowest note, string spacing, wall angle, lowest string
 length) and page settings live in `~/.config/cithare/config.yaml`; format in

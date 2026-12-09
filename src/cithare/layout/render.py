@@ -1,38 +1,132 @@
-"""Drawing a sheet with Cairo.
+"""Drawing a laid-out sheet with Cairo.
 
-For now: the strings, the thick leftmost string and the cut line, a smoke
-test of the geometry until notes are laid out.
+The context is scaled once so that user units are millimetres; everything
+below draws in page millimetres, y down.
 """
+
+import itertools
+from pathlib import Path
 
 import cairo
 
+from cithare.glyphs.symbols import draw_symbol
 from cithare.layout.instrument import Sheet
-from cithare.layout.units import to_pt
+from cithare.layout.placed import Layout
+from cithare.layout.text import Font
+from cithare.layout.units import to_mm, to_pt
+from cithare.music.score import Note
+
+MM_TO_PT = 72 / 25.4
+
+STRING_GREY = (0.8, 0.8, 0.8)
+CHORD_RED = (0.85, 0.15, 0.1)
+TITLE_FONT = Font(bold=True, size=7.0)
+STRING_NAME_FONT = Font(size=2.8)
+
+
+def write_pdf(path: Path, sheet: Sheet, layout: Layout | None, title: str) -> None:
+    surface = cairo.PDFSurface(
+        str(path), to_pt(sheet.page.width), to_pt(sheet.page.height)
+    )
+    cr = cairo.Context(surface)
+    cr.scale(MM_TO_PT, MM_TO_PT)
+    draw_sheet(cr, sheet)
+    _draw_title(cr, sheet, title)
+    if layout is not None:
+        draw_layout(cr, layout)
+    surface.finish()
 
 
 def draw_sheet[S: cairo.Surface](cr: cairo.Context[S], sheet: Sheet) -> None:
-    height = to_pt(sheet.page.height)
-    cr.set_source_rgb(0.8, 0.8, 0.8)
-    cr.set_line_width(0.5)
-    for i in range(sheet.string_count()):
-        x = to_pt(sheet.string_x(i))
+    """Strings, the thick first natural string, string names, cut line."""
+    height = to_mm(sheet.page.height)
+    count = sheet.string_count()
+    leftmost = sheet.leftmost or sheet.instrument.lowest_note
+    cr.save()
+    cr.set_source_rgb(*STRING_GREY)
+    cr.set_line_width(0.2)
+    for i in range(count):
+        x = to_mm(sheet.string_x(i))
         cr.move_to(x, 0)
         cr.line_to(x, height)
         cr.stroke()
 
+    natural = next(i for i in range(count) if (leftmost + i).is_natural)
     cr.set_source_rgb(0.2, 0.2, 0.2)
-    cr.set_line_width(2.0)
-    x = to_pt(sheet.string_x(0))
+    cr.set_line_width(0.7)
+    x = to_mm(sheet.string_x(natural))
     cr.move_to(x, 0)
     cr.line_to(x, height)
     cr.stroke()
 
+    cr.set_source_rgb(0.3, 0.3, 0.3)
+    STRING_NAME_FONT.apply(cr)
+    for i in range(count):
+        name = (leftmost + i).name
+        extents = cr.text_extents(name)
+        cr.move_to(to_mm(sheet.string_x(i)) - extents.x_advance / 2, height - 3)
+        cr.show_text(name)
+
     cut = sheet.cut_line()
-    if cut is None:
-        return
-    top, bottom = cut
-    cr.set_dash([6.0, 3.0])
-    cr.set_line_width(0.8)
-    cr.move_to(to_pt(top.x), to_pt(top.y))
-    cr.line_to(to_pt(bottom.x), to_pt(bottom.y))
+    if cut is not None:
+        top, bottom = cut
+        cr.set_source_rgb(0.2, 0.2, 0.2)
+        cr.set_dash([2.0, 1.0])
+        cr.set_line_width(0.3)
+        cr.move_to(to_mm(top.x), to_mm(top.y))
+        cr.line_to(to_mm(bottom.x), to_mm(bottom.y))
+        cr.stroke()
+    cr.restore()
+
+
+def _draw_title[S: cairo.Surface](
+    cr: cairo.Context[S], sheet: Sheet, title: str
+) -> None:
+    cr.save()
+    cr.set_source_rgb(0.1, 0.1, 0.4)
+    TITLE_FONT.apply(cr)
+    cr.move_to(to_mm(sheet.string_x(1)), 14)
+    cr.show_text(title)
+    cr.restore()
+
+
+def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
+    """Lines joining the events, symbols, tie brackets, chord labels."""
+    space = to_mm(layout.staff_space)
+    points = [(to_mm(p.x), to_mm(p.y)) for p in layout.placed]
+    cr.save()
+    cr.set_source_rgb(0, 0, 0)
+    cr.set_line_width(0.2)
+    for (x0, y0), (x1, y1) in itertools.pairwise(points):
+        cr.move_to(x0, y0)
+        cr.line_to(x1, y1)
     cr.stroke()
+
+    for p, (x, y) in zip(layout.placed, points, strict=True):
+        draw_symbol(cr, p.symbol, x, y, space)
+
+    # Ties: a bracket "(" left of the two tied heads, as in the examples.
+    cr.set_line_width(0.25)
+    for (p, (x0, y0)), (_, (x1, y1)) in itertools.pairwise(
+        zip(layout.placed, points, strict=True)
+    ):
+        if isinstance(p.event, Note) and p.event.tied_to_next:
+            left = min(x0, x1) - 1.3 * space
+            top, bottom = min(y0, y1) - 0.6 * space, max(y0, y1) + 0.6 * space
+            cr.move_to(left + 0.5 * space, top)
+            cr.curve_to(
+                left,
+                top + 0.3 * (bottom - top),
+                left,
+                top + 0.7 * (bottom - top),
+                left + 0.5 * space,
+                bottom,
+            )
+            cr.stroke()
+
+    cr.set_source_rgb(*CHORD_RED)
+    layout.chord_font.apply(cr)
+    for label in layout.labels:
+        cr.move_to(to_mm(label.x), to_mm(label.y))
+        cr.show_text(label.text)
+    cr.restore()

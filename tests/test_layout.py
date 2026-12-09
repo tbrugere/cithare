@@ -1,0 +1,132 @@
+import itertools
+import random
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from cithare import main
+from cithare.glyphs.symbols import bbox
+from cithare.input.reader import read_score
+from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
+from cithare.layout.greedy import LayoutError, Style, lay_out
+from cithare.layout.instrument import Sheet
+from cithare.layout.placed import Layout
+from cithare.layout.units import Q_, mm, to_mm
+from cithare.music.score import Event, Note, Pitch, Rest, Score
+
+DATA = Path(__file__).parent / "data"
+
+
+def boxes(layout: Layout) -> list[Rect]:
+    space = to_mm(layout.staff_space)
+    out: list[Rect] = []
+    for p in layout.placed:
+        b = bbox(p.symbol)
+        x, y = to_mm(p.x), to_mm(p.y)
+        out.append(
+            Rect(
+                b.left * space, b.top * space, b.right * space, b.bottom * space
+            ).shifted(x, y)
+        )
+    return out
+
+
+def check_invariants(layout: Layout) -> None:
+    rects = boxes(layout)
+    for a, b in itertools.combinations(rects, 2):
+        assert not a.overlaps(b)
+    points = [(to_mm(p.x), to_mm(p.y)) for p in layout.placed]
+    segments = list(itertools.pairwise(points))
+    for (i, s), (j, t) in itertools.combinations(enumerate(segments), 2):
+        assert not segments_cross(*s, *t), (i, j)
+    for i, (a, b) in enumerate(segments):
+        for k, r in enumerate(rects):
+            if k not in (i, i + 1):
+                assert not segment_hits_rect(a, b, r), (i, k)
+
+
+@pytest.mark.parametrize("name", ["tune.abc", "tune.musicxml"])
+def test_fixtures_lay_out_cleanly(name: str) -> None:
+    score = read_score(DATA / name)
+    leftmost = min(n.pitch for n in score.notes())
+    sheet = Sheet(leftmost=leftmost)
+    layout = lay_out(score, sheet)
+    assert len(layout.placed) == len(score.melody)
+    assert len(layout.labels) == len(score.chords)
+    check_invariants(layout)
+    for p in layout.placed:
+        if isinstance(p.event, Note):
+            assert to_mm(p.x) == pytest.approx(to_mm(sheet.note_x(p.event.pitch)))
+
+
+def test_notes_on_their_strings_and_downwards() -> None:
+    scale = [Note(Fraction(1), Pitch(60 + d)) for d in (0, 2, 4, 5, 7, 9, 11, 12)]
+    score = Score("scale", [*scale, *reversed(scale)])
+    layout = lay_out(score, Sheet())
+    check_invariants(layout)
+    ys = [to_mm(p.y) for p in layout.placed]
+    rise = to_mm(Style().max_rise or Q_(0, mm))
+    assert all(b >= a - rise - 1e-9 for a, b in itertools.pairwise(ys))
+
+
+def test_repeated_notes_stack() -> None:
+    d = Note(Fraction(1), Pitch(62))
+    layout = lay_out(Score("rep", [d, d, d]), Sheet())
+    xs = {to_mm(p.x) for p in layout.placed}
+    ys = [to_mm(p.y) for p in layout.placed]
+    assert len(xs) == 1
+    assert ys == sorted(ys) and len(set(ys)) == 3
+
+
+def test_rest_between_its_neighbours() -> None:
+    melody: list[Event] = [
+        Note(Fraction(1), Pitch(60)),
+        Rest(Fraction(1)),
+        Note(Fraction(1), Pitch(64)),
+    ]
+    layout = lay_out(Score("r", melody), Sheet())
+    x0, xr, x1 = (to_mm(p.x) for p in layout.placed)
+    assert xr == pytest.approx((x0 + x1) / 2)
+
+
+def test_overflow_is_an_error() -> None:
+    melody: list[Event] = [Note(Fraction(1), Pitch(60)) for _ in range(200)]
+    with pytest.raises(LayoutError, match="does not fit"):
+        lay_out(Score("long", melody), Sheet())
+
+
+def test_note_off_the_sheet_is_an_error() -> None:
+    with pytest.raises(LayoutError, match="not on the sheet"):
+        lay_out(Score("high", [Note(Fraction(1), Pitch(100))]), Sheet())
+
+
+def test_cli_end_to_end(tmp_path: Path) -> None:
+    out = tmp_path / "tune.pdf"
+    main(DATA / "tune.abc", out, None, None, 0)
+    assert out.read_bytes().startswith(b"%PDF")
+
+
+def test_cli_reports_errors(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match=r"does not exist|cannot read"):
+        main(tmp_path / "missing.abc", tmp_path / "x.pdf", None, None, 0)
+
+
+def random_walk(n: int, seed: int) -> Score:
+    rng = random.Random(seed)
+    scale = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16]
+    i = 2
+    melody: list[Event] = []
+    for _ in range(n):
+        i = max(0, min(len(scale) - 1, i + rng.choice([-2, -1, -1, 0, 1, 1, 2])))
+        duration = Fraction(rng.choice([1, 1, 1, 2]), rng.choice([1, 1, 2]))
+        melody.append(Note(duration, Pitch(60 + scale[i])))
+    return Score("walk", melody)
+
+
+@pytest.mark.parametrize("seed", [1, 3, 4, 5, 8])
+def test_backtracking_gets_out_of_pockets(seed: int) -> None:
+    """Without backtracking, these seeds get stuck (at events 12, 26, 9, 54
+    and 50): a note rises into a pocket closed by earlier lines."""
+    layout = lay_out(random_walk(60, seed), Sheet())
+    check_invariants(layout)

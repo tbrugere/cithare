@@ -31,7 +31,7 @@ Python pour les raisons suivantes :
 | Rendu PDF | pycairo (Cairo système, via Homebrew) |
 | Texte (plus tard) | Pango via PyGObject |
 | Unités physiques | Pint (`cithare.layout.units`) |
-| Import de formats musicaux (plus tard) | music21 |
+| Import de formats musicaux | music21 (`cithare.input`) |
 | Configuration (géométrie de l'instrument, page) | YAML (PyYAML, `safe_load`), `~/.config/cithare/config.yaml` ; unités écrites en clair (`9 mm`) et lues par Pint |
 | Interface en ligne de commande | argparse ; interface graphique probablement avec Gooey, qui la génère depuis argparse |
 
@@ -41,7 +41,8 @@ Python pour les raisons suivantes :
 |---|---|---|
 | `cithare.glyphs` | Contours SMuFL (`glyphs.json`, OFL, chargés par `smufl.py`), symboles composés (`symbols.py`) : définition, boîte englobante, dessin Cairo | rien dans le projet |
 | `cithare.music` | Hauteurs, événements, accords, partition (`score.py`), durées (`durations.py`). La table « valeur de note → symbole » est ici : le choix du glyphe appartient à l'événement | `glyphs` |
-| `cithare.layout` | Instrument, page et feuille (`instrument.py`), unités Pint (`units.py`), `Placed` (`placed.py`), dessin de la feuille (`render.py`) | `music`, `glyphs` |
+| `cithare.input` | Lecture des partitions avec music21 (`reader.py`) : mélodie d'une partie, symboles d'accords. MusicXML et ABC testés | `music` |
+| `cithare.layout` | Instrument, page et feuille (`instrument.py`), unités Pint (`units.py`), placement glouton (`greedy.py`, `geometry.py`, `text.py`), résultat (`placed.py`), PDF (`render.py`) | `music`, `glyphs` |
 | `cithare` (racine) | CLI et `config.py` | tout |
 
 Les `__init__.py` restent vides, sauf celui de la racine (CLI).

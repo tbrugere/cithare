@@ -91,3 +91,39 @@ jamais committés.
      jamais.
    - Ce repli n'est pas implémenté pour l'instant. Un débordement est
      signalé comme une erreur.
+
+## Implémentation (2026-12-09)
+
+`cithare.layout.greedy` : glouton « remonter au maximum », avec deux
+ajouts imposés par les premiers rendus.
+
+1. **Remontée maximale** (`Style.max_rise`, 1,5 interligne par défaut,
+   `None` pour la désactiver). Sans limite, le glouton renvoyait des notes
+   tout en haut de la page dès qu'il y avait de la place, et l'ordre de
+   lecture se perdait. Ça revient sur la décision 2, comme elle le prévoyait
+   (« on ajoutera une limite si les rendus deviennent illisibles »). La
+   valeur vient des exemples : les croches de Moon River remontent d'environ
+   une tête.
+2. **Retour arrière borné.** Une note qui remonte peut entrer dans une poche
+   fermée par les traits déjà tracés, et la suivante ne trouve alors plus
+   aucune place. C'est le risque prévu pour la piste 1, et il est fréquent :
+   sur des marches aléatoires de 60 notes, 10 graines sur 11 se bloquaient.
+   Quand une note ne tient nulle part, on défait la précédente, on la
+   redescend d'un interligne et on reprend. Le budget est de 10 retours par
+   note ; au-delà, c'est un débordement.
+
+Autres choix :
+
+- Un silence n'a pas de corde : il se place à mi-chemin entre les notes
+  qui l'entourent, et le trait de la mélodie passe par lui.
+- Le libellé d'accord est essayé à droite de la note, puis à gauche. Pour
+  le soupir, la version droite est essayée avant la version couchée, à
+  chaque hauteur.
+- Calcul en `float` (mm) dans `cithare.layout.geometry` ; tests de collision
+  en O(n²).
+
+Constats : le rendu est **moins compact** que les exemples. Une marche
+aléatoire de 95 notes remplit la page, alors que Moon River tient en une
+page. C'est le prochain chantier : compacité, puis repli « écrire plus
+petit ».
+

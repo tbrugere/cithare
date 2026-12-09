@@ -3,16 +3,16 @@
 Command line: `python -m cithare` (or `cithare`), see `get_argument_parser`.
 """
 
+import logging
 import sys
 from argparse import ArgumentParser
 from pathlib import Path
 
-import cairo
-
 from cithare import config
+from cithare.input.reader import InputError, read_score
+from cithare.layout.greedy import LayoutError, lay_out
 from cithare.layout.instrument import Sheet
-from cithare.layout.render import draw_sheet
-from cithare.layout.units import to_pt
+from cithare.layout.render import write_pdf
 from cithare.music.score import Pitch
 
 
@@ -21,6 +21,11 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         parser = ArgumentParser(
             prog="cithare", description="Chord zither score generator."
         )
+    parser.add_argument(
+        "score",
+        type=Path,
+        help="score to read: MusicXML, ABC, or any format music21 reads",
+    )
     parser.add_argument("output", type=Path, help="PDF file to write")
     parser.add_argument(
         "--config",
@@ -35,28 +40,55 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         type=Pitch.parse,
         default=None,
         metavar="PITCH",
-        help="pitch of the score's leftmost string, e.g. D4 "
-        "(default: the instrument's lowest note)",
+        help="pitch of the sheet's leftmost string, e.g. D4 "
+        "(default: the lowest note of the score)",
+    )
+    parser.add_argument(
+        "--part",
+        type=int,
+        default=0,
+        metavar="N",
+        help="part holding the melody, from 0 (default: 0)",
     )
     return parser
 
 
-def main(output: Path, config_path: Path | None, leftmost: Pitch | None) -> None:
-    """Draw an empty sheet to `output`. For now: strings and cut line."""
+def main(
+    score_path: Path,
+    output: Path,
+    config_path: Path | None,
+    leftmost: Pitch | None,
+    part: int,
+) -> None:
+    """Read `score_path`, lay it out and write the PDF to `output`."""
+    logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
     try:
         conf = config.load(config_path)
+        score = read_score(score_path, part)
+        if leftmost is None:
+            leftmost = min(n.pitch for n in score.notes())
         sheet = Sheet(conf.instrument, conf.page, leftmost=leftmost)
-    except (OSError, ValueError) as e:  # ConfigError is a ValueError
+        layout = lay_out(score, sheet)
+    except (OSError, InputError, LayoutError, ValueError) as e:
         sys.exit(f"cithare: {e}")
-    surface = cairo.PDFSurface(
-        str(output), to_pt(sheet.page.width), to_pt(sheet.page.height)
+    write_pdf(output, sheet, layout, score.title)
+    logging.info(
+        "%s: %d events, leftmost string %s, wrote %s",
+        score.title,
+        len(score.melody),
+        leftmost.name_with_octave,
+        output,
     )
-    draw_sheet(cairo.Context(surface), sheet)
-    surface.finish()
 
 
 def run() -> None:
     """Entry point of the `cithare` command (see pyproject.toml)."""
     parser = get_argument_parser()
     arguments = parser.parse_args()
-    main(arguments.output, arguments.config, arguments.leftmost)
+    main(
+        arguments.score,
+        arguments.output,
+        arguments.config,
+        arguments.leftmost,
+        arguments.part,
+    )
