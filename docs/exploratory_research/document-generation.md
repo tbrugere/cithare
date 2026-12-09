@@ -1,4 +1,4 @@
-# Génération de documents depuis OCaml (HTML, PDF)
+# Génération de documents (HTML, PDF)
 
 Date : 2026-12-09
 
@@ -7,6 +7,12 @@ de connaissances générales et n'ont **pas été revérifiés** sur les sites d
 projets ; ils sont marqués UNVERIFIED quand une version ou un comportement
 précis compte. Seuls les paquets opam ont été vérifiés, dans l'index local
 (opam 2.5.2).
+
+> **Mise à jour (2026-12-09) : le projet est passé de OCaml à Python** (voir
+> `../stack.md`). La décision ci-dessous tient toujours : Cairo (pycairo),
+> Pango plus tard via PyGObject, contours SMuFL. La section « Bindings OCaml »
+> et les mentions d'OCaml dans les options écartées sont gardées pour
+> l'historique.
 
 ## Décision
 
@@ -29,8 +35,9 @@ Typst, LaTeX) n'apporte presque rien et ajoute une dépendance externe.
 - **Police source** : Bravura, la police de référence de SMuFL (Steinberg,
   SIL OFL 1.1). Leland (MuseScore, OFL) est une alternative équivalente.
   Bravura est le choix par défaut.
-- **Extraction** : un script fonttools lancé une fois, avec `uv`, génère un
-  module OCaml. Pour chaque glyphe utile (une vingtaine), le module contient :
+- **Extraction** : un script fonttools lancé une fois, avec `uv`, génère
+  `src/cithare/glyphs.json`, chargé par `cithare.glyphs`. Pour chaque glyphe
+  utile (une vingtaine), le fichier contient :
   - le contour, sous forme de commandes move, line et curve ;
   - la boîte englobante, qui sert aux tests de collision du layout ;
   - les ancrages tirés des métadonnées SMuFL (`bravura_metadata.json`), par

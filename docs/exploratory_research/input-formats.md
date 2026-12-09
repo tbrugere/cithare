@@ -15,6 +15,12 @@ Ce qui n'a pas pu être confirmé est marqué UNVERIFIED. Aucun outil n'a été
 installé ni lancé localement. Les PDF de `exemples/` n'ont pas été ouverts.
 Les exemples de code de ce document sont inventés.
 
+> **Mise à jour (2026-12-09) : le projet est passé à Python** (voir
+> `../stack.md`). Les sections « Coût en OCaml » et les paquets opam sont
+> gardés pour l'historique. Elles ne s'appliquent plus : en Python, music21
+> lit directement MusicXML, ABC, MIDI, MEI et kern. Le choix du format
+> d'entrée reste ouvert.
+
 ## Synthèse
 
 **Verdict** : **ABC comme format principal**, restreint à un sous-ensemble
