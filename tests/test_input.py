@@ -118,3 +118,17 @@ def test_bars_are_read() -> None:
     assert abc.bars == [Fraction(3 * k) for k in range(7)]
     xml = read_score(DATA / "tune.musicxml")
     assert xml.bars == [Fraction(0), Fraction(4), Fraction(8)]
+
+
+def test_voice_declared_in_header_and_body() -> None:
+    # music21 makes an empty first part from the header's "V:1".
+    s = read_score(DATA / "voice_in_header.abc")
+    assert [n.pitch.name_with_octave for n in s.notes()] == [
+        "G4",
+        "A4",
+        "B4",
+        "A4",
+        "F#4",
+        "G4",
+    ]
+    assert chord_summary(s) == [(0, "G"), (3, "D"), (6, "G")]

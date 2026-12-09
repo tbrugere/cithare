@@ -48,7 +48,8 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         type=int,
         default=0,
         metavar="N",
-        help="part holding the melody, from 0 (default: 0)",
+        help="part holding the melody, from 0, counting only parts with "
+        "notes (default: 0)",
     )
     return parser
 

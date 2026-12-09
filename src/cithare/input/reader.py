@@ -40,7 +40,8 @@ class InputError(ValueError):
 
 
 def read_score(path: Path, part: int = 0) -> Score:
-    """Read the melody and chord symbols of part number `part` (from 0)."""
+    """Read the melody and chord symbols of part number `part` (from 0,
+    counting only parts with notes)."""
     try:
         parsed = converter.parse(str(path))
     except Exception as e:  # music21 raises many unrelated exception types
@@ -66,11 +67,17 @@ def read_score(path: Path, part: int = 0) -> Score:
 def _parts(parsed: object) -> list[stream.Stream]:
     match parsed:
         case stream.Score():
-            return list(parsed.parts) or [parsed]
+            # An ABC file declaring "V:1" in its header and again in its body
+            # gives an empty first part: skip parts without notes.
+            return [p for p in parsed.parts if _has_notes(p)] or [parsed]
         case stream.Stream():
             return [parsed]
         case _:
             raise InputError(f"unexpected music21 result {type(parsed).__name__}")
+
+
+def _has_notes(part: stream.Stream) -> bool:
+    return any(not isinstance(n, harmony.ChordSymbol) for n in part.recurse().notes)
 
 
 def _title(parsed: stream.Stream, path: Path) -> str:
