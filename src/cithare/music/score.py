@@ -301,6 +301,25 @@ class Ending:
     """As printed: "1", "2", "1, 2"."""
 
 
+class Sign(Enum):
+    SEGNO = "segno"
+    CODA = "coda"
+
+
+@dataclass(frozen=True)
+class Navigation:
+    """A segno, a coda, or a written jump: "D.C. al Fine", "To Coda",
+    "Fine"."""
+
+    offset: Fraction
+    text: str
+    """As written; empty for a bare sign."""
+    sign: Sign | None = None
+    at_end: bool = False
+    """True for a jump or "Fine": it applies after the event that ends at
+    `offset`, not to the one that starts there."""
+
+
 @dataclass
 class Score:
     title: str
@@ -311,6 +330,7 @@ class Score:
     repeats: list[RepeatBar] = field(default_factory=list[RepeatBar])
     """In order; a start and an end may share an offset (:‖:)."""
     endings: list[Ending] = field(default_factory=list[Ending])
+    navigation: list[Navigation] = field(default_factory=list[Navigation])
 
     def offsets(self) -> list[Fraction]:
         """Start of each melody event, in quarter notes."""
@@ -346,7 +366,11 @@ class Score:
             raise ValueError("chord change outside the melody")
         if self.bars != sorted(set(self.bars)):
             raise ValueError("bars out of order")
-        for what, marks in (("repeat", self.repeats), ("ending", self.endings)):
+        for what, marks in (
+            ("repeat", self.repeats),
+            ("ending", self.endings),
+            ("navigation mark", self.navigation),
+        ):
             offsets = [m.offset for m in marks]
             if offsets != sorted(offsets):
                 raise ValueError(f"{what}s out of order")

@@ -7,7 +7,7 @@ from cithare.glyphs.symbols import Symbol
 from cithare.layout.instrument import Sheet
 from cithare.layout.text import Font
 from cithare.layout.units import Length
-from cithare.music.score import Event
+from cithare.music.score import Event, Sign
 
 
 @dataclass(frozen=True)
@@ -48,12 +48,15 @@ class BarLine:
 
 @dataclass(frozen=True)
 class Annotation:
-    """A red text next to an event: an ending number."""
+    """A red text next to an event: an ending number, a jump; with a segno
+    or coda glyph after it (see `cithare.layout.marks.annotation_parts`)."""
 
     text: str
+    """May be empty, for a bare sign."""
     x: Length
     y: Length
     """Start of the text's baseline."""
+    sign: Sign | None = None
 
 
 @dataclass(frozen=True)

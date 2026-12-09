@@ -313,5 +313,16 @@ trait, ni barre, et reste dans la page. Faute de place libre, il va là où
 il touche le moins de choses, avec un avertissement. Pas de crochet de
 volta : les exemples n'en ont pas, et il couperait la mélodie.
 
+**Segno, coda, sauts.** Même placement que les numéros de fin, en rouge :
+le segno (𝄋) et la coda (⊕, glyphes SMuFL) à côté de la note qu'ils
+marquent ; les sauts écrits (« D.C. al Fine », « D.S. al Coda »,
+« Fine », « To Coda » suivi de ⊕) à côté de la note **après** laquelle on
+saute. Le texte est repris tel qu'écrit dans la partition, sans
+traduction. Les flèches de saut en pointillés des exemples ne sont pas
+dessinées. Lecture : music21 ne les reconnaît qu'en MusicXML (`<segno/>`,
+`<coda/>`, mots comme « D.C. al Fine ») ; en ABC, `S`, `O`, `!segno!`,
+`!coda!`, `!D.C.!`, `!fine!` et les annotations `"^D.C."` sont perdus à
+la lecture.
+
 Pistes : d'autres ordres de passe (heuristiques), accélérer les tests de
 collision si les morceaux réels sont lents, repli « écrire plus petit ».

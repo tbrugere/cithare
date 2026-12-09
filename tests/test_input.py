@@ -14,6 +14,7 @@ from cithare.music.score import (
     Repeat,
     Rest,
     Score,
+    Sign,
     Step,
 )
 
@@ -227,3 +228,17 @@ def test_repeats_and_endings() -> None:
     part = read_score(DATA / "repeats.abc", measures=MeasureRange(4, 6))
     assert [(r.offset, r.repeat) for r in part.repeats] == [(2, end), (4, start)]
     assert [(e.offset, e.number) for e in part.endings] == [(0, "1"), (2, "2")]
+
+
+def test_navigation_from_musicxml() -> None:
+    s = read_score(DATA / "navigation.musicxml")
+    assert [(n.offset, n.text, n.sign, n.at_end) for n in s.navigation] == [
+        (0, "", Sign.SEGNO, False),
+        (3, "To Coda", Sign.CODA, True),
+        (8, "D.S. al Coda", None, True),
+        (8, "", Sign.CODA, False),
+        (12, "D.C. al Fine", None, True),
+        (12, "Fine", None, True),
+    ]
+    # music21 drops them from ABC.
+    assert read_score(DATA / "repeats.abc").navigation == []

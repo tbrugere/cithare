@@ -17,6 +17,9 @@ from cithare.layout.marks import (
     BAR_LENGTH,
     MARK_FONT,
     REPEAT_GAP,
+    SIGN_GLYPHS,
+    SIGN_SCALE,
+    annotation_parts,
     repeat_scale,
     repeat_width,
 )
@@ -104,7 +107,7 @@ def _draw_title[S: cairo.Surface](
 
 def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
     """Lines joining the events, symbols, tie brackets, chord labels, bar
-    lines and repeat signs, ending numbers."""
+    lines and repeat signs, ending numbers, navigation."""
     space = to_mm(layout.staff_space)
     points = [(to_mm(p.x), to_mm(p.y)) for p in layout.placed]
     cr.save()
@@ -148,8 +151,19 @@ def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
         _draw_bar_line(cr, bar, space)
     MARK_FONT.apply(cr)
     for note in layout.annotations:
-        cr.move_to(to_mm(note.x), to_mm(note.y))
+        x, y = to_mm(note.x), to_mm(note.y)
+        cr.move_to(x, y)
         cr.show_text(note.text)
+        _, centre = annotation_parts(note.text, note.sign, space)
+        if note.sign is not None and centre is not None:
+            draw_glyph(
+                cr,
+                SIGN_GLYPHS[note.sign],
+                x + centre[0],
+                y + centre[1],
+                SIGN_SCALE * space,
+                Placement.CENTER,
+            )
     cr.restore()
 
 

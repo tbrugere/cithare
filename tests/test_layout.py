@@ -22,11 +22,11 @@ from cithare.layout.compact import (
 )
 from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
 from cithare.layout.instrument import Sheet
-from cithare.layout.marks import MARK_FONT, core_rect, symbol_rect
+from cithare.layout.marks import annotation_parts, core_rect, symbol_rect
 from cithare.layout.placed import Layout
 from cithare.layout.text import ink_box
 from cithare.layout.units import Q_, mm, to_mm
-from cithare.music.score import Event, Note, Pitch, Rest, Score
+from cithare.music.score import Event, Note, Pitch, Rest, Score, Sign
 
 DATA = Path(__file__).parent / "data"
 
@@ -276,10 +276,46 @@ def test_repeat_signs_and_ending_numbers() -> None:
     assert layout.bars[0].angle == layout.bars[-1].angle == 90
 
     assert [a.text for a in layout.annotations] == ["1.", "2."]
+    check_annotations(layout)
+
+
+def check_annotations(layout: Layout) -> None:
+    """Annotations touch no event, no line, and no other annotation."""
+    space = to_mm(layout.staff_space)
     points = [(to_mm(p.x), to_mm(p.y)) for p in layout.placed]
+    seen: list[Rect] = []
     for a in layout.annotations:
-        box = ink_box(a.text, MARK_FONT).shifted(to_mm(a.x), to_mm(a.y))
-        assert not any(box.overlaps(r) for r in boxes(layout))
+        box, _ = annotation_parts(a.text, a.sign, space)
+        box = box.shifted(to_mm(a.x), to_mm(a.y))
+        assert not any(box.overlaps(r) for r in [*boxes(layout), *seen])
         assert not any(
             segment_hits_rect(p, q, box) for p, q in itertools.pairwise(points)
         )
+        seen.append(box)
+
+
+def test_navigation_next_to_its_event() -> None:
+    score = read_score(DATA / "navigation.musicxml")
+    layout = lay_out(score, Sheet(leftmost=min(n.pitch for n in score.notes())))
+    found = [(a.text, a.sign) for a in layout.annotations]
+    assert found == [
+        ("1.", None),
+        ("2.", None),
+        ("", Sign.SEGNO),
+        ("To Coda", Sign.CODA),
+        ("D.S. al Coda", None),
+        ("", Sign.CODA),
+        ("D.C. al Fine", None),
+        ("Fine", None),
+    ]
+    check_annotations(layout)
+    # "D.S. al Coda" follows the A (event 5), the coda sign marks C5 (6).
+    space = to_mm(layout.staff_space)
+    rects = boxes(layout)
+    for k, event in ((4, 5), (5, 6)):
+        a = layout.annotations[k]
+        box, _ = annotation_parts(a.text, a.sign, space)
+        box = box.shifted(to_mm(a.x), to_mm(a.y))
+        near = rects[event].grown(1.0)
+        assert box.right >= near.left and box.left <= near.right
+        assert box.bottom >= near.top and box.top <= near.bottom

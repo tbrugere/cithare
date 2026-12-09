@@ -1,7 +1,8 @@
 """Reading scores with music21: MusicXML, ABC, and whatever else it parses.
 
 Only the melody of one part is kept, with its chord symbols, bars, repeat
-signs and endings (not expanded). Anything we
+signs and endings (not expanded), segno, coda and jumps (MusicXML only:
+music21 drops them from ABC). Anything we
 cannot represent yet (polyphony, grace notes, tuplets...) is reported: a
 warning when it can be dropped, an `InputError` when it cannot.
 """
@@ -10,7 +11,17 @@ import logging
 from fractions import Fraction
 from pathlib import Path
 
-from music21 import bar, chord, converter, harmony, note, pitch, spanner, stream
+from music21 import (
+    bar,
+    chord,
+    converter,
+    harmony,
+    note,
+    pitch,
+    repeat,
+    spanner,
+    stream,
+)
 
 from cithare.input.measures import MeasureRange
 from cithare.music.durations import split_duration
@@ -20,6 +31,7 @@ from cithare.music.score import (
     ChordKind,
     Ending,
     Event,
+    Navigation,
     Note,
     Pitch,
     PitchClass,
@@ -27,6 +39,7 @@ from cithare.music.score import (
     RepeatBar,
     Rest,
     Score,
+    Sign,
     Step,
 )
 
@@ -79,6 +92,7 @@ def read_score(
         _bars(chosen, end, window),
         _repeats(chosen, end, window),
         _endings(chosen, end, window),
+        _navigation(chosen, end, window),
     )
     score.validate()
     return score
@@ -225,6 +239,44 @@ def _endings(
         if offset is not None and offset < end:
             found.append(Ending(offset, str(bracket.number)))
     return sorted(found, key=lambda e: e.offset)
+
+
+def _navigation_mark(
+    offset: Fraction, mark: repeat.RepeatExpression
+) -> Navigation | None:
+    text = str(mark.getText() or "").strip()
+    match mark:
+        case repeat.Segno():
+            return Navigation(offset, "", Sign.SEGNO)
+        case repeat.Coda() if text.lower() in ("", "coda"):
+            return Navigation(offset, "", Sign.CODA)  # where the coda starts
+        case repeat.Coda():
+            return Navigation(offset, text, Sign.CODA, at_end=True)  # "To Coda"
+        case repeat.Fine() | repeat.RepeatExpressionCommand() if text:
+            return Navigation(offset, text, at_end=True)
+        case _:
+            log.warning("%s %r ignored", type(mark).__name__, text)
+            return None
+
+
+def _navigation(
+    part: stream.Stream, end: Fraction, window: _Window | None
+) -> list[Navigation]:
+    """Segno, coda and written jumps. music21 recognises them in MusicXML
+    (`<segno/>`, `<coda/>`, words like "D.C. al Fine"), not in ABC."""
+    found: list[Navigation] = []
+    for mark in part.recurse().getElementsByClass(repeat.RepeatExpression):
+        offset = _in_window(Fraction(mark.getOffsetInHierarchy(part)), window)
+        if offset is None:
+            continue
+        nav = _navigation_mark(offset, mark)
+        if nav is None:
+            continue
+        if offset > end or (offset == end and not nav.at_end):
+            log.warning("%r after the last note ignored", nav.text or nav.sign)
+            continue
+        found.append(nav)
+    return sorted(found, key=lambda n: n.offset)
 
 
 def _melody(part: stream.Stream, window: _Window | None) -> list[Event]:

@@ -1,5 +1,5 @@
 """Marks added on top of the laid-out melody: bar lines, repeat signs,
-ending numbers.
+ending numbers, segno, coda and jumps.
 
 They are placed once the events are, and never move them: the layout
 (`cithare.layout.compact`) knows nothing of them. Texts go next to their
@@ -17,12 +17,12 @@ from dataclasses import dataclass
 
 from cithare.glyphs import smufl
 from cithare.glyphs.symbols import bbox, core_bbox
-from cithare.layout.geometry import Pt, Rect, segment_hits_rect
+from cithare.layout.geometry import Pt, Rect, bounding, segment_hits_rect
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Annotation, BarLine, ChordLabel, Placed
 from cithare.layout.text import Font, ink_box
 from cithare.layout.units import Q_, mm, to_mm
-from cithare.music.score import Repeat, Score
+from cithare.music.score import Repeat, Score, Sign
 
 log = logging.getLogger(__name__)
 
@@ -33,7 +33,10 @@ REPEAT_LENGTH = 2.4
 REPEAT_GAP = 0.3
 """Between the two halves of a :‖: sign, in staff spaces."""
 MARK_FONT = Font(bold=True, size=3.0)
-"""Ending numbers."""
+"""Ending numbers, jumps."""
+SIGN_SCALE = 0.55
+"""Size of the segno and coda glyphs, in staff spaces of the melody."""
+SIGN_GLYPHS = {Sign.SEGNO: smufl.SEGNO, Sign.CODA: smufl.CODA}
 MARK_GAP = 0.6
 """Between an event and a text next to it, in mm."""
 
@@ -168,6 +171,27 @@ class _Obstacles:
         )
 
 
+def annotation_parts(
+    text: str, sign: Sign | None, space: float
+) -> tuple[Rect, Pt | None]:
+    """Box of an annotation (text, then sign), and the centre of its sign
+    glyph, relative to the start of the text's baseline, in mm."""
+    ink = ink_box(text, MARK_FONT) if text else None
+    if sign is None:
+        assert ink is not None, "an annotation needs a text or a sign"
+        return ink, None
+    b = SIGN_GLYPHS[sign].bbox
+    size = SIGN_SCALE * space
+    w, h = (b.right - b.left) * size, (b.bottom - b.top) * size
+    if ink is None:
+        cx, cy = w / 2, -MARK_FONT.size * 0.35
+    else:
+        cx, cy = ink.right + MARK_GAP / 2 + w / 2, (ink.top + ink.bottom) / 2
+    glyph = Rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+    box = glyph if ink is None else bounding([], (ink, glyph))
+    return box, (cx, cy)
+
+
 def _candidates(ink: Rect, near: Rect, y: float) -> list[Pt]:
     """Origins (start of baseline) putting a text of box `ink` around the
     box `near` of an event whose head is at height `y`: left, right, then
@@ -198,8 +222,9 @@ def annotations(
     space: float,
     top: float,
 ) -> list[Annotation]:
-    """Ending numbers ("1.", "2."), next to the first event of the
-    ending."""
+    """Ending numbers ("1.", "2."), next to the first event of the ending;
+    segno and coda next to the event they mark; jumps ("D.C. al Fine", "To
+    Coda" and its sign) next to the event they follow."""
     offsets = score.offsets()
     events = [symbol_rect(p, space) for p in placed]
     points = [(to_mm(p.x), to_mm(p.y)) for p in placed]
@@ -216,20 +241,30 @@ def annotations(
         sheet,
         top,
     )
-    wanted = [
-        (bisect.bisect_right(offsets, e.offset) - 1, f"{e.number}.")
+    wanted: list[tuple[int, str, Sign | None]] = [
+        (bisect.bisect_right(offsets, e.offset) - 1, f"{e.number}.", None)
         for e in score.endings
     ]
+    for nav in score.navigation:
+        if nav.at_end:  # the event ending at (or holding) the offset
+            i = max(0, bisect.bisect_left(offsets, nav.offset) - 1)
+        else:  # the event starting at (or holding) it
+            i = bisect.bisect_right(offsets, nav.offset) - 1
+        wanted.append((i, nav.text, nav.sign))
     result: list[Annotation] = []
-    for i, text in wanted:
-        ink = ink_box(text, MARK_FONT)
+    for i, text, sign in wanted:
+        ink, _ = annotation_parts(text, sign, space)
         options = _candidates(ink, events[i], points[i][1])
         free = [o for o in options if obstacles.clear(ink.shifted(*o))]
         if free:
             x, y = free[0]
         else:
             x, y = min(options, key=lambda o: obstacles.hits(ink.shifted(*o)))
-            log.warning("%r: no free room next to event %d, drawn over", text, i + 1)
+            log.warning(
+                "%r: no free room next to event %d, drawn over",
+                text or sign,
+                i + 1,
+            )
         obstacles.rects.append(ink.shifted(x, y))
-        result.append(Annotation(text, Q_(x, mm), Q_(y, mm)))
+        result.append(Annotation(text, Q_(x, mm), Q_(y, mm), sign))
     return result
