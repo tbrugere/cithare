@@ -19,6 +19,35 @@ Typst, LaTeX) n'apporte presque rien et ajoute une dépendance externe.
   exact de l'échelle.
 - Pango s'occupe du texte : titres, libellés d'accords, polices, mesure du
   texte pour éviter les chevauchements.
+- **Symboles musicaux** (têtes de note, crochets, silences, points, signes
+  de reprise et de coda) : ce sont des **contours de glyphes extraits d'une
+  police SMuFL**, dessinés comme des chemins Cairo (décision du 2026-12-09).
+  On ne crée pas notre propre police.
+
+### Symboles musicaux : contours SMuFL
+
+- **Police source** : Bravura, la police de référence de SMuFL (Steinberg,
+  SIL OFL 1.1). Leland (MuseScore, OFL) est une alternative équivalente.
+  Bravura est le choix par défaut.
+- **Extraction** : un script fonttools lancé une fois, avec `uv`, génère un
+  module OCaml. Pour chaque glyphe utile (une vingtaine), le module contient :
+  - le contour, sous forme de commandes move, line et curve ;
+  - la boîte englobante, qui sert aux tests de collision du layout ;
+  - les ancrages tirés des métadonnées SMuFL (`bravura_metadata.json`), par
+    exemple le point d'attache de la hampe sur la tête (`stemUpSE`,
+    `stemDownNW`).
+- **Pourquoi des contours plutôt qu'une police chargée à l'exécution** :
+  - pas de police à installer ni à retrouver via fontconfig ;
+  - aucune dépendance à Pango pour la musique ;
+  - un rendu identique sur toutes les machines ;
+  - la rotation est une simple transformation Cairo (par exemple pour le
+    soupir couché).
+
+  Les partitions d'exemple font la même chose : leurs silences sont des
+  tracés vectoriels.
+- **Licence** : l'OFL autorise la redistribution et la modification. Il faut
+  committer le texte de la licence avec les données extraites, et ne pas
+  présenter le résultat sous le nom réservé « Bravura ».
 
 ### Bindings OCaml (index opam local, 2026-12-09)
 

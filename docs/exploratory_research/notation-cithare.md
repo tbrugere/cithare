@@ -146,8 +146,9 @@ sensibilité personnelle de l'interprète. »
 - **Faux tildes** : ce sont des **soupirs couchés** (confirmé par l'utilisateur
   et sur un rendu agrandi de Yesterday et de The Sound of Silence).
   - On les trouve sur les segments verticaux, entre deux notes empilées sur
-    la même corde. Le soupir y est tourné de 90°, sans doute parce que debout
-    il serait trop haut pour l'espace disponible.
+    la même corde. Le soupir y est tourné de 90°. Hypothèse de
+    l'utilisateur, **à vérifier** : c'est seulement une question de place,
+    car debout il serait trop haut pour l'espace entre les deux notes.
   - Sur les segments presque horizontaux, le soupir est debout.
   - Le demi-soupir (forme de « 7 ») reste debout, même sur un segment
     vertical (Yesterday).
