@@ -1,0 +1,17 @@
+# Partitions d'exemple : œuvres sous droits, ne JAMAIS les committer
+exemples/
+
+# --- OCaml / dune
+_build/
+_opam/
+*.install
+.merlin
+
+# --- Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# direnv: local env
+.envrc
