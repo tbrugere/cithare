@@ -142,7 +142,6 @@ M:3/4
 L:1/4
 Q:1/4=60
 K:Am
-%%cithare-leftmost-string C
 P:Intro
 "Am"A2 E | "E"^G3 |
 P:A
@@ -169,9 +168,13 @@ P:A
 
 Ce qui demande une **convention Cithare** :
 
-- **Corde la plus à gauche** : `%%cithare-leftmost-string D`. Elle est
-  calculable depuis l'ambitus ; la directive sert à forcer la valeur. Les
-  lignes `%%` sont des directives que les autres programmes ignorent.
+- **Corde la plus à gauche** : elle ne fait **pas** partie du format
+  d'entrée (décision de l'utilisateur, 2026-12-09). Cithare la calcule
+  d'après l'ambitus de la mélodie, ou la reçoit en paramètre de la ligne de
+  commande. C'est un réglage de rendu, pas une propriété du morceau.
+- Pour les réglages qui seraient vraiment propres au morceau, les lignes
+  `%%cithare-…` restent possibles : ce sont des directives que les autres
+  programmes ignorent.
 - **Variantes d'accord** « Am (ou E) » : soit deux chaînes `"Am""^(ou E)"`,
   soit une chaîne libre `"Am (ou E)"` que Cithare découpe. En 2.1, un texte
   entre guillemets qui ne suit pas la syntaxe d'accord est toléré par les
