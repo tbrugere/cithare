@@ -21,6 +21,7 @@ from cithare.layout.compact import (
 from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Layout
+from cithare.layout.text import ink_box
 from cithare.layout.units import Q_, mm, to_mm
 from cithare.music.score import Event, Note, Pitch, Rest, Score
 
@@ -53,6 +54,16 @@ def check_invariants(layout: Layout) -> None:
         for k, r in enumerate(rects):
             if k not in (i, i + 1):
                 assert not segment_hits_rect(a, b, r), (i, k)
+    # Nothing in the part cut away, nor off the page sideways.
+    labels = [
+        ink_box(label.text, layout.chord_font).shifted(to_mm(label.x), to_mm(label.y))
+        for label in layout.labels
+    ]
+    width = to_mm(layout.sheet.page.width)
+    for r in [*rects, *labels]:
+        assert r.left >= 0 and r.right <= width, r
+        for x in (r.left, r.right):
+            assert r.top >= to_mm(layout.sheet.wall_y(Q_(x, mm))) - 1e-6, r
 
 
 @pytest.mark.parametrize("name", ["tune.abc", "tune.musicxml"])
