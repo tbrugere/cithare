@@ -1,0 +1,363 @@
+"""Melody layout by compaction: start from a valid layout, then raise notes.
+
+See docs/layout.md.
+
+1. Start: every event goes below the previous one, its box clear of the
+   previous box. The y increase strictly, so each line has its own band
+   of the page: no two lines cross, and no line crosses another event's
+   box. This start may run past the bottom of the page.
+2. Sweeps: in melody order, move each event to the highest position (any
+   of its options) where the whole layout stays valid, checked against
+   every other event, before and after it. The first sweep limits how far
+   an event may rise above the previous one (`Style.first_sweep_rise`):
+   unlimited, early notes shoot up and leave long diagonals that block
+   the following ones. Later sweeps are free. Sweeps repeat until nothing
+   moves or `Style.time_limit` is reached.
+3. Check that everything fits on the page.
+
+The layout is valid at every step, so there is no dead end: a note cannot
+rise into a pocket that would leave the next one nowhere to go, since the
+next one is already placed and checked against.
+
+Placement of each event: x is its string's; a rest sits halfway between
+its neighbouring notes. Each event tries its glyph options in order, each
+with its chord label on the right, then on the left. Valid means:
+
+- boxes inside the page, below the header and the cut line (the bottom
+  of the page is only checked at the end);
+- no box overlaps another event's box;
+- no two lines cross, except at a shared end;
+- no line crosses a box, except its two ends'.
+
+Computation is in millimetres with plain floats (see `geometry`).
+"""
+
+import logging
+import math
+import time
+from dataclasses import dataclass, field
+
+from cithare.glyphs.symbols import Symbol, bbox
+from cithare.layout.geometry import Pt, Rect, segment_hits_rect, segments_cross
+from cithare.layout.instrument import Sheet
+from cithare.layout.placed import ChordLabel, Layout, Placed
+from cithare.layout.text import Font, ink_box
+from cithare.layout.units import Q_, Length, mm, to_mm
+from cithare.music.score import Chord, Event, Free, Note, OnString, Score
+
+log = logging.getLogger(__name__)
+
+MOVE_EPS = 1e-6
+
+
+class LayoutError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Style:
+    staff_space: Length = Q_(2.2, mm)
+    """Size of the symbols; a note head is one staff space tall."""
+    padding: Length = Q_(0.3, mm)
+    """Kept free around every box."""
+    chord_font: Font = field(default_factory=lambda: Font(bold=True, size=3.5))
+    chord_gap: Length = Q_(0.6, mm)
+    """Between a note and its chord label."""
+    header: Length = Q_(25.0, mm)
+    """Kept free at the top of the page, for the title."""
+    footer: Length = Q_(10.0, mm)
+    """Kept free at the bottom of the page, for the string names."""
+    step: Length = Q_(0.25, mm)
+    """Resolution of the search."""
+    first_sweep_rise: Length | None = Q_(6.6, mm)
+    """How far above the previous event an event may rise during the first
+    sweep (3 staff spaces); None for no limit."""
+    max_rise: Length | None = None
+    """Hard limit on rising above the previous event, in every sweep; None
+    for no limit."""
+    time_limit: float = 10.0
+    """Seconds of sweeping before keeping the current (valid) layout."""
+
+
+@dataclass(frozen=True)
+class _Option:
+    symbol: Symbol
+    rects: tuple[Rect, ...]
+    """Symbol box, then label box if any; relative to the reference point."""
+    label_origin: Pt | None
+    """Relative start of the label's baseline."""
+
+
+class _Compactor:
+    def __init__(
+        self, sheet: Sheet, style: Style, xs: list[float], options: list[list[_Option]]
+    ) -> None:
+        self.width = to_mm(sheet.page.width)
+        self.top = to_mm(style.header)
+        self.step = to_mm(style.step)
+        self.max_rise = _mm_or_none(style.max_rise)
+        self.wall0 = to_mm(sheet.wall_y(Q_(0.0, mm)))
+        self.wall_slope = (
+            to_mm(sheet.wall_y(sheet.page.width)) - self.wall0
+        ) / self.width
+        self.xs = xs
+        self.options = options
+        self.choice = [0] * len(xs)
+        self.ys = [0.0] * len(xs)
+        self.rects: list[tuple[Rect, ...]] = [() for _ in xs]
+
+    # --- State
+
+    def _rects_at(self, i: int, option: _Option, y: float) -> tuple[Rect, ...]:
+        return tuple(r.shifted(self.xs[i], y) for r in option.rects)
+
+    def _set(self, i: int, choice: int, y: float) -> None:
+        self.choice[i] = choice
+        self.ys[i] = y
+        self.rects[i] = self._rects_at(i, self.options[i][choice], y)
+
+    def _ref(self, i: int) -> Pt:
+        return (self.xs[i], self.ys[i])
+
+    # --- Start
+
+    def start(self) -> None:
+        """Each event below the previous one: valid by construction."""
+        previous_bottom = -math.inf
+        for i, opts in enumerate(self.options):
+            option = opts[0]
+            top_offset = min(r.top for r in option.rects)
+            y = max(self.top - top_offset, previous_bottom - top_offset)
+            if i > 0:
+                y = max(y, self.ys[i - 1] + MOVE_EPS)
+            # Below the cut line.
+            for r in option.rects:
+                wall = self.wall0 + self.wall_slope * (self.xs[i] + r.right)
+                y = max(y, wall - r.top)
+            self._set(i, 0, y)
+            previous_bottom = max(r.bottom for r in self.rects[i])
+
+    # --- Validity of event i at (option, y), everything else fixed
+
+    def _zone_jump(self, rects: tuple[Rect, ...]) -> float:
+        jump = 0.0
+        for r in rects:
+            if r.left < 0 or r.right > self.width:
+                return math.inf
+            wall = self.wall0 + self.wall_slope * r.right
+            jump = max(jump, self.top - r.top, wall - r.top)
+        return jump
+
+    def _overlap_jump(self, i: int, rects: tuple[Rect, ...]) -> float:
+        jump = 0.0
+        for j, others in enumerate(self.rects):
+            if j == i:
+                continue
+            for other in others:
+                for r in rects:
+                    if r.overlaps(other):
+                        jump = max(jump, other.bottom - r.top)
+        return jump
+
+    def _lines_clear(self, i: int, rects: tuple[Rect, ...], ref: Pt) -> bool:
+        n = len(self.xs)
+        own: list[tuple[int, Pt, Pt]] = []  # (other end index, segment)
+        if i > 0:
+            own.append((i - 1, self._ref(i - 1), ref))
+        if i < n - 1:
+            own.append((i + 1, ref, self._ref(i + 1)))
+        for k in range(n - 1):
+            if k in (i - 1, i):
+                continue  # the two segments that move
+            a, b = self._ref(k), self._ref(k + 1)
+            # Fixed segment against the moving event's boxes.
+            if any(segment_hits_rect(a, b, r) for r in rects):
+                return False
+            # Moving segments against fixed segments.
+            if any(segments_cross(p, q, a, b) for _, p, q in own):
+                return False
+        if len(own) == 2:
+            (_, a, b), (_, c, d) = own
+            if segments_cross(a, b, c, d):
+                return False
+        # Moving segments against fixed boxes, but their own far end's.
+        for end, p, q in own:
+            for j, others in enumerate(self.rects):
+                if j in (i, end):
+                    continue
+                if any(segment_hits_rect(p, q, r) for r in others):
+                    return False
+        return True
+
+    def _conflict(self, i: int, option: _Option, y: float) -> float | None:
+        """None if event i fits at (option, y); else how far down to look
+        next, math.inf if lower cannot help."""
+        if self.max_rise is not None and i > 0 and y < self.ys[i - 1] - self.max_rise:
+            return self.ys[i - 1] - self.max_rise - y
+        rects = self._rects_at(i, option, y)
+        jump = self._zone_jump(rects)
+        if jump != 0:
+            return jump
+        jump = self._overlap_jump(i, rects)
+        if jump > 0:
+            return jump
+        return None if self._lines_clear(i, rects, (self.xs[i], y)) else self.step
+
+    # --- Sweep
+
+    def raise_event(self, i: int) -> bool:
+        """Move event i as high as it stays valid. True if it moved."""
+        current = self.ys[i]
+        y = self.top
+        while y < current - MOVE_EPS:
+            best_jump = math.inf
+            for c, option in enumerate(self.options[i]):
+                jump = self._conflict(i, option, y)
+                if jump is None:
+                    self._set(i, c, y)
+                    return True
+                best_jump = min(best_jump, jump)
+            if math.isinf(best_jump):
+                return False
+            y += max(best_jump, self.step / 10)
+        return False
+
+    def sweep(self) -> bool:
+        moved = False
+        for i in range(len(self.xs)):
+            moved |= self.raise_event(i)
+        return moved
+
+
+def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
+    style = style or Style()
+    space, pad = to_mm(style.staff_space), to_mm(style.padding)
+    labels = _labels_by_event(score)
+    xs = _abscissae(score.melody, sheet)
+    options = [
+        _options(event, labels.get(i), space, pad, style)
+        for i, event in enumerate(score.melody)
+    ]
+    compactor = _Compactor(sheet, style, xs, options)
+    compactor.start()
+    hard = _mm_or_none(style.max_rise)
+    first = _mm_or_none(style.first_sweep_rise)
+    limits = [r for r in (hard, first) if r is not None]
+    compactor.max_rise = min(limits) if limits else None
+    compactor.sweep()
+    compactor.max_rise = hard
+    deadline = time.monotonic() + style.time_limit
+    while compactor.sweep():
+        if time.monotonic() > deadline:
+            log.info("layout: time limit reached, keeping the current layout")
+            break
+
+    bottom = to_mm(sheet.page.height) - to_mm(style.footer)
+    for i, rects in enumerate(compactor.rects):
+        if max(r.bottom for r in rects) > bottom:
+            event = score.melody[i]
+            raise LayoutError(
+                f"event {i + 1} of {len(score.melody)} ({_describe(event)}) "
+                "does not fit on the page"
+            )
+
+    placed: list[Placed] = []
+    chord_labels: list[ChordLabel] = []
+    for i, event in enumerate(score.melody):
+        option = options[i][compactor.choice[i]]
+        x, y = xs[i], compactor.ys[i]
+        placed.append(Placed(event, option.symbol, Q_(x, mm), Q_(y, mm)))
+        chord = labels.get(i)
+        if chord is not None and option.label_origin is not None:
+            lx, ly = option.label_origin
+            chord_labels.append(
+                ChordLabel(chord.symbol, Q_(x + lx, mm), Q_(y + ly, mm))
+            )
+    return Layout(sheet, style.staff_space, placed, chord_labels, style.chord_font)
+
+
+def _mm_or_none(length: Length | None) -> float | None:
+    return None if length is None else to_mm(length)
+
+
+def _describe(event: Event) -> str:
+    match event:
+        case Note():
+            return event.pitch.name_with_octave
+        case _:
+            return type(event).__name__.lower()
+
+
+def _labels_by_event(score: Score) -> dict[int, Chord]:
+    """Chord to print next to each event index. A chord change that falls
+    inside an event goes on that event, with a warning."""
+    offsets = score.offsets()
+    result: dict[int, Chord] = {}
+    for change in score.chords:
+        index = max(i for i, o in enumerate(offsets) if o <= change.offset)
+        if offsets[index] != change.offset:
+            log.warning(
+                "chord %s changes inside a note (at %s): printed on that note",
+                change.chord.symbol,
+                change.offset,
+            )
+        result[index] = change.chord
+    return result
+
+
+def _abscissae(melody: list[Event], sheet: Sheet) -> list[float]:
+    """x of each event: its string, or for a free event (a rest) halfway
+    between the closest constrained events around it."""
+    fixed: list[float | None] = []
+    count = sheet.string_count()
+    for event in melody:
+        match event.constraint():
+            case OnString(pitch):
+                index = sheet.instrument.string_index(pitch) - sheet.shift
+                if not 0 <= index < count:
+                    raise LayoutError(
+                        f"{pitch.name_with_octave} is not on the sheet "
+                        f"(its {count} strings start at string {sheet.shift})"
+                    )
+                fixed.append(to_mm(sheet.string_x(index)))
+            case Free():
+                fixed.append(None)
+    known = [i for i, x in enumerate(fixed) if x is not None]
+    if not known:
+        raise LayoutError("the melody has no notes")
+    result: list[float] = []
+    for i, x in enumerate(fixed):
+        if x is not None:
+            result.append(x)
+            continue
+        before = [fixed[j] for j in known if j < i]
+        after = [fixed[j] for j in known if j > i]
+        neighbours = [v for v in (before[-1:] + after[:1]) if v is not None]
+        result.append(sum(neighbours) / len(neighbours))
+    return result
+
+
+def _options(
+    event: Event, chord: Chord | None, space: float, pad: float, style: Style
+) -> list[_Option]:
+    """Every way to draw `event`: each glyph option, with its chord label
+    on the right, then on the left."""
+    result: list[_Option] = []
+    for symbol in event.glyph_options():
+        b = bbox(symbol)
+        box = Rect(b.left * space, b.top * space, b.right * space, b.bottom * space)
+        padded = box.grown(pad)
+        if chord is None:
+            result.append(_Option(symbol, (padded,), None))
+            continue
+        ink = ink_box(chord.symbol, style.chord_font)
+        gap = to_mm(style.chord_gap)
+        baseline = -(ink.top + ink.bottom) / 2  # centre the text on the head
+        for side in ("right", "left"):
+            if side == "right":
+                origin_x = box.right + gap - ink.left
+            else:
+                origin_x = box.left - gap - ink.right
+            label = ink.shifted(origin_x, baseline).grown(pad)
+            result.append(_Option(symbol, (padded, label), (origin_x, baseline)))
+    return result

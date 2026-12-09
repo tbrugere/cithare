@@ -1,7 +1,7 @@
 """Plain-float geometry for the layout's collision tests.
 
 Everything here is in millimetres, page coordinates (y down), as bare
-floats: the greedy layout runs these tests many times, and Pint quantities
+floats: the layout runs these tests many times, and Pint quantities
 would be too slow there (see docs/stack.md).
 """
 

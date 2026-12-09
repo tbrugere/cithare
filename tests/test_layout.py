@@ -8,8 +8,8 @@ import pytest
 from cithare import main
 from cithare.glyphs.symbols import bbox
 from cithare.input.reader import read_score
+from cithare.layout.compact import LayoutError, Style, lay_out
 from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
-from cithare.layout.greedy import LayoutError, Style, lay_out
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Layout
 from cithare.layout.units import Q_, mm, to_mm
@@ -60,14 +60,18 @@ def test_fixtures_lay_out_cleanly(name: str) -> None:
             assert to_mm(p.x) == pytest.approx(to_mm(sheet.note_x(p.event.pitch)))
 
 
-def test_notes_on_their_strings_and_downwards() -> None:
+def test_scale_up_and_down() -> None:
     scale = [Note(Fraction(1), Pitch(60 + d)) for d in (0, 2, 4, 5, 7, 9, 11, 12)]
-    score = Score("scale", [*scale, *reversed(scale)])
-    layout = lay_out(score, Sheet())
+    layout = lay_out(Score("scale", [*scale, *reversed(scale)]), Sheet())
+    check_invariants(layout)
+
+
+def test_max_rise_is_respected() -> None:
+    style = Style(max_rise=Q_(2.0, mm))
+    layout = lay_out(random_walk(40, 2), Sheet(), style)
     check_invariants(layout)
     ys = [to_mm(p.y) for p in layout.placed]
-    rise = to_mm(Style().max_rise or Q_(0, mm))
-    assert all(b >= a - rise - 1e-9 for a, b in itertools.pairwise(ys))
+    assert all(b >= a - 2.0 - 1e-6 for a, b in itertools.pairwise(ys))
 
 
 def test_repeated_notes_stack() -> None:
@@ -124,9 +128,11 @@ def random_walk(n: int, seed: int) -> Score:
     return Score("walk", melody)
 
 
-@pytest.mark.parametrize("seed", [1, 3, 4, 5, 8])
-def test_backtracking_gets_out_of_pockets(seed: int) -> None:
-    """Without backtracking, these seeds get stuck (at events 12, 26, 9, 54
-    and 50): a note rises into a pocket closed by earlier lines."""
+@pytest.mark.parametrize("seed", range(1, 12))
+def test_random_walks_fit(seed: int) -> None:
+    """60-note random walks. The first greedy version got stuck on 10 of
+    these 11 seeds (a note rising into a pocket closed by earlier lines);
+    compaction never does, and seeds 4 and 7 check the limited first
+    sweep (without it, they overflow the page)."""
     layout = lay_out(random_walk(60, seed), Sheet())
     check_invariants(layout)

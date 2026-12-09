@@ -10,7 +10,7 @@ from pathlib import Path
 
 from cithare import config
 from cithare.input.reader import InputError, read_score
-from cithare.layout.greedy import LayoutError, lay_out
+from cithare.layout.compact import LayoutError, lay_out
 from cithare.layout.instrument import Sheet
 from cithare.layout.render import write_pdf
 from cithare.music.score import Pitch

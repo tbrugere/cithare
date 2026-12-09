@@ -94,23 +94,60 @@ jamais committés.
 
 ## Implémentation (2026-12-09)
 
-`cithare.layout.greedy` : glouton « remonter au maximum », avec deux
-ajouts imposés par les premiers rendus.
+### Première version : glouton avec retour arrière (abandonnée)
 
-1. **Remontée maximale** (`Style.max_rise`, 1,5 interligne par défaut,
-   `None` pour la désactiver). Sans limite, le glouton renvoyait des notes
-   tout en haut de la page dès qu'il y avait de la place, et l'ordre de
-   lecture se perdait. Ça revient sur la décision 2, comme elle le prévoyait
-   (« on ajoutera une limite si les rendus deviennent illisibles »). La
-   valeur vient des exemples : les croches de Moon River remontent d'environ
-   une tête.
-2. **Retour arrière borné.** Une note qui remonte peut entrer dans une poche
-   fermée par les traits déjà tracés, et la suivante ne trouve alors plus
-   aucune place. C'est le risque prévu pour la piste 1, et il est fréquent :
-   sur des marches aléatoires de 60 notes, 10 graines sur 11 se bloquaient.
-   Quand une note ne tient nulle part, on défait la précédente, on la
-   redescend d'un interligne et on reprend. Le budget est de 10 retours par
-   note ; au-delà, c'est un débordement.
+On plaçait les notes dans l'ordre, chacune au plus haut. Deux problèmes
+sont apparus :
+
+- **Sans limite de remontée**, les notes repartaient en haut de la page dès
+  qu'une zone était libre et atteignable sans croiser de trait.
+- **Les poches.** Une note qui remonte peut entrer dans une poche fermée par
+  les traits déjà tracés ; la suivante n'a alors plus aucune place. Sur des
+  marches aléatoires de 60 notes, 10 graines sur 11 se bloquaient. Un
+  retour arrière borné (redescendre la note précédente) les débloquait,
+  mais le rendu restait peu compact.
+
+### Version actuelle : compaction (`cithare.layout.compact`)
+
+Idée de l'utilisateur.
+
+1. **Départ trivial** : chaque note est placée sous la précédente, sa boîte
+   sous celle de la précédente. Les y croissent strictement, donc chaque
+   trait occupe sa propre tranche horizontale : aucun croisement, aucun
+   trait à travers une boîte. Ce départ peut dépasser le bas de la page.
+2. **Passes** : dans l'ordre de la mélodie, chaque note remonte au plus haut
+   où **toute** la configuration reste valide, vérifiée contre toutes les
+   autres notes, avant et après elle. Les passes se répètent jusqu'à un
+   point fixe ou jusqu'à `Style.time_limit` (10 s).
+3. **Vérification finale** : tout doit tenir au-dessus du bandeau, sinon
+   c'est une erreur de débordement.
+
+La configuration est valide à chaque étape : il n'y a plus d'impasse, et
+plus besoin de retour arrière.
+
+**Première passe limitée.** Si toutes les passes sont libres, les premières
+notes montent très haut et laissent de longues diagonales vers les
+suivantes, encore en bas ; ces diagonales font barrage. Sur deux graines,
+le résultat débordait de la page. La première passe limite donc la
+remontée à 3 interlignes au-dessus de la note précédente
+(`Style.first_sweep_rise`). Les passes suivantes sont libres.
+
+Comparaison sur les marches aléatoires de 60 notes (bas de la dernière
+boîte, en mm, page utile jusqu'à 287) :
+
+| Graine | Glouton + retour arrière | Compaction libre | Compaction, 1re passe à 3 interlignes |
+|---|---|---|---|
+| 1 | 222 | 174 | 174 |
+| 2 | 182 | 113 | 113 |
+| 4 | 274 | 333 (déborde) | 272 |
+| 7 | 201 | 372 (déborde) | 189 |
+| 8 | 254 | 225 | 225 |
+
+Une marche de 120 notes tient sur les deux tiers de la page, en 3,6 s.
+
+**Remontée** : pas de limite par défaut (`Style.max_rise = None`). Selon
+l'utilisateur, remonter beaucoup n'est pas un problème tant que ça ne crée
+pas de blocage. La limite reste disponible comme paramètre.
 
 Autres choix :
 
@@ -120,10 +157,7 @@ Autres choix :
   le soupir, la version droite est essayée avant la version couchée, à
   chaque hauteur.
 - Calcul en `float` (mm) dans `cithare.layout.geometry` ; tests de collision
-  en O(n²).
+  en O(n²) par position essayée.
 
-Constats : le rendu est **moins compact** que les exemples. Une marche
-aléatoire de 95 notes remplit la page, alors que Moon River tient en une
-page. C'est le prochain chantier : compacité, puis repli « écrire plus
-petit ».
-
+Pistes : d'autres ordres de passe (heuristiques), accélérer les tests de
+collision si les morceaux réels sont lents, repli « écrire plus petit ».
