@@ -1,7 +1,7 @@
 import pytest
 
-from cithare import glyphs
-from cithare.glyphs import ClosePath, CurveTo, Glyph, LineTo, MoveTo, Point
+from cithare.glyphs import smufl
+from cithare.glyphs.smufl import ClosePath, CurveTo, Glyph, LineTo, MoveTo, Point
 
 
 def end_points(g: Glyph) -> list[Point]:
@@ -10,14 +10,14 @@ def end_points(g: Glyph) -> list[Point]:
     return [c.to for c in g.outline if isinstance(c, MoveTo | LineTo | CurveTo)]
 
 
-@pytest.mark.parametrize("g", glyphs.ALL, ids=lambda g: g.name)
+@pytest.mark.parametrize("g", smufl.ALL, ids=lambda g: g.name)
 def test_outline_shape(g: Glyph) -> None:
     assert g.outline
     assert isinstance(g.outline[0], MoveTo)
     assert isinstance(g.outline[-1], ClosePath)
 
 
-@pytest.mark.parametrize("g", glyphs.ALL, ids=lambda g: g.name)
+@pytest.mark.parametrize("g", smufl.ALL, ids=lambda g: g.name)
 def test_sane_bbox(g: Glyph) -> None:
     b = g.bbox
     eps = 1e-3
@@ -31,12 +31,12 @@ def test_sane_bbox(g: Glyph) -> None:
 
 
 def test_unique_names() -> None:
-    names = [g.name for g in glyphs.ALL]
+    names = [g.name for g in smufl.ALL]
     assert len(names) == len(set(names)) == 19
 
 
 def test_black_head_stem_anchors() -> None:
-    g = glyphs.NOTEHEAD_BLACK
+    g = smufl.NOTEHEAD_BLACK
     up, down = g.anchors["stemUpSE"], g.anchors["stemDownNW"]
     assert up.x == pytest.approx(g.bbox.right)
     assert up.y < 0, "up stem above the middle (y down)"
@@ -45,10 +45,10 @@ def test_black_head_stem_anchors() -> None:
 
 
 def test_black_head_is_one_staff_space() -> None:
-    b = glyphs.NOTEHEAD_BLACK.bbox
+    b = smufl.NOTEHEAD_BLACK.bbox
     assert b.bottom - b.top == pytest.approx(1.0)
 
 
 def test_flag_directions() -> None:
-    assert glyphs.FLAG_8TH_UP.bbox.bottom > 1, "hangs below the stem end"
-    assert glyphs.FLAG_8TH_DOWN.bbox.top < -1, "rises above the stem end"
+    assert smufl.FLAG_8TH_UP.bbox.bottom > 1, "hangs below the stem end"
+    assert smufl.FLAG_8TH_DOWN.bbox.top < -1, "rises above the stem end"

@@ -1,8 +1,8 @@
 """Drawable symbols: what an event looks like on the sheet.
 
-Events (`cithare.music`) list the symbols they accept, by preference; the
+Events (`cithare.music.score`) list the symbols they accept, by preference; the
 layout picks one; this module knows how to measure and draw it. Symbols are
-built from SMuFL glyphs (`cithare.glyphs`), plus a stem drawn as a line.
+built from SMuFL glyphs (`cithare.glyphs.smufl`), plus a stem drawn as a line.
 `draw_glyph` draws a single glyph.
 
 Units: staff spaces, y down, relative to the symbol's reference point:
@@ -19,8 +19,8 @@ from typing import assert_never
 
 import cairo
 
-from cithare import glyphs
-from cithare.glyphs import (
+from cithare.glyphs import smufl
+from cithare.glyphs.smufl import (
     BBox,
     ClosePath,
     Command,
@@ -58,21 +58,21 @@ type Symbol = NoteSymbol | RestSymbol
 
 DEFAULT_STEM = 2.5  # shorter than engraving's 3.5, as in the examples
 
-WHOLE_NOTE = NoteSymbol(glyphs.NOTEHEAD_WHOLE, stem_length=None)
-HALF_NOTE = NoteSymbol(glyphs.NOTEHEAD_HALF, DEFAULT_STEM)
-QUARTER_NOTE = NoteSymbol(glyphs.NOTEHEAD_BLACK, DEFAULT_STEM)
-EIGHTH_NOTE = NoteSymbol(glyphs.NOTEHEAD_BLACK, DEFAULT_STEM, glyphs.FLAG_8TH_UP)
+WHOLE_NOTE = NoteSymbol(smufl.NOTEHEAD_WHOLE, stem_length=None)
+HALF_NOTE = NoteSymbol(smufl.NOTEHEAD_HALF, DEFAULT_STEM)
+QUARTER_NOTE = NoteSymbol(smufl.NOTEHEAD_BLACK, DEFAULT_STEM)
+EIGHTH_NOTE = NoteSymbol(smufl.NOTEHEAD_BLACK, DEFAULT_STEM, smufl.FLAG_8TH_UP)
 SIXTEENTH_NOTE = NoteSymbol(
-    glyphs.NOTEHEAD_BLACK, DEFAULT_STEM + 0.5, glyphs.FLAG_16TH_UP
+    smufl.NOTEHEAD_BLACK, DEFAULT_STEM + 0.5, smufl.FLAG_16TH_UP
 )
 
-WHOLE_REST = RestSymbol(glyphs.REST_WHOLE)
-HALF_REST = RestSymbol(glyphs.REST_HALF)
-QUARTER_REST = RestSymbol(glyphs.REST_QUARTER)
-HORIZONTAL_QUARTER_REST = RestSymbol(glyphs.REST_QUARTER, angle=90.0)
+WHOLE_REST = RestSymbol(smufl.REST_WHOLE)
+HALF_REST = RestSymbol(smufl.REST_HALF)
+QUARTER_REST = RestSymbol(smufl.REST_QUARTER)
+HORIZONTAL_QUARTER_REST = RestSymbol(smufl.REST_QUARTER, angle=90.0)
 """Lying quarter rest, used in the examples where space is short."""
-EIGHTH_REST = RestSymbol(glyphs.REST_8TH)
-SIXTEENTH_REST = RestSymbol(glyphs.REST_16TH)
+EIGHTH_REST = RestSymbol(smufl.REST_8TH)
+SIXTEENTH_REST = RestSymbol(smufl.REST_16TH)
 
 NOTES: tuple[NoteSymbol, ...] = (
     WHOLE_NOTE,
@@ -154,15 +154,15 @@ def _note_parts(s: NoteSymbol) -> _NoteParts:
 
 def _dot_centres(right: float, y: float, n: int) -> list[tuple[float, float]]:
     """Centres of `n` dots right of an edge at abscissa `right`."""
-    d = glyphs.AUGMENTATION_DOT.bbox
+    d = smufl.AUGMENTATION_DOT.bbox
     first = right + DOT_GAP + (d.right - d.left) / 2
     return [(first + i * DOT_SPACING, y) for i in range(n)]
 
 
 def _dot_box(x: float, y: float) -> BBox:
     """Bounding box of a dot centred on (x, y)."""
-    dx, dy = _centre(glyphs.AUGMENTATION_DOT)
-    return _shift(glyphs.AUGMENTATION_DOT.bbox, x - dx, y - dy)
+    dx, dy = _centre(smufl.AUGMENTATION_DOT)
+    return _shift(smufl.AUGMENTATION_DOT.bbox, x - dx, y - dy)
 
 
 def bbox(symbol: Symbol) -> BBox:
@@ -285,7 +285,7 @@ def draw_symbol[S: cairo.Surface](
     for dx, dy in dots:
         draw_glyph(
             cr,
-            glyphs.AUGMENTATION_DOT,
+            smufl.AUGMENTATION_DOT,
             x + dx * size,
             y + dy * size,
             size,

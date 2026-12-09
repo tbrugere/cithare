@@ -10,8 +10,8 @@ from pathlib import Path
 
 import cairo
 
-from cithare import glyphs
-from cithare.glyphs import Glyph, symbols
+from cithare.glyphs import smufl, symbols
+from cithare.glyphs.smufl import Glyph
 from cithare.glyphs.symbols import Placement, draw_glyph
 
 MM = 72 / 25.4  # points per millimetre
@@ -77,7 +77,7 @@ def stem[S: cairo.Surface](
 
 def eighth_notes[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) -> None:
     """An up-stem 8th and a down-stem 16th, placed through the anchors."""
-    head = glyphs.NOTEHEAD_BLACK
+    head = smufl.NOTEHEAD_BLACK
     length = 3.5 * SPACE
     half_stem = 0.06 * SPACE
     cr.set_source_rgb(0, 0, 0)
@@ -85,21 +85,21 @@ def eighth_notes[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) -> 
     up = head.anchors["stemUpSE"]
     sx, sy = x + up.x * SPACE, y + up.y * SPACE
     stem(cr, sx - half_stem, sy, sy - length)
-    draw_glyph(cr, glyphs.FLAG_8TH_UP, sx - 2 * half_stem, sy - length, SPACE)
+    draw_glyph(cr, smufl.FLAG_8TH_UP, sx - 2 * half_stem, sy - length, SPACE)
 
     x2 = x + 15
     draw_glyph(cr, head, x2, y, SPACE)
     down = head.anchors["stemDownNW"]
     sx, sy = x2 + down.x * SPACE, y + down.y * SPACE
     stem(cr, sx + half_stem, sy, sy + length)
-    draw_glyph(cr, glyphs.FLAG_16TH_DOWN, sx, sy + length, SPACE)
+    draw_glyph(cr, smufl.FLAG_16TH_DOWN, sx, sy + length, SPACE)
 
 
 def rotated_rests[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) -> None:
     for angle, dx in ((0.0, 0.0), (90.0, 40.0), (-30.0, 80.0)):
         cx = x + dx
         cr.set_source_rgb(0, 0, 0)
-        draw_glyph(cr, glyphs.REST_QUARTER, cx, y, SPACE, Placement.CENTER, angle)
+        draw_glyph(cr, smufl.REST_QUARTER, cx, y, SPACE, Placement.CENTER, angle)
         cross(cr, cx, y)
         label(cr, f"restQuarter {angle:g} deg", cx - 10, y + 12)
 
@@ -144,9 +144,9 @@ def main(output: Path) -> None:
     surface = cairo.PDFSurface(str(output), 210 * MM, 297 * MM)
     cr = cairo.Context(surface)
     cr.scale(MM, MM)
-    for i, g in enumerate(glyphs.ALL):
+    for i, g in enumerate(smufl.ALL):
         glyph_cell(cr, i, g)
-    rows = -(-len(glyphs.ALL) // COLUMNS)
+    rows = -(-len(smufl.ALL) // COLUMNS)
     y = 10 + rows * CELL_H + 15
     rotated_rests(cr, 30, y)
     eighth_notes(cr, 150, y)

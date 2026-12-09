@@ -36,7 +36,7 @@ Typst, LaTeX) n'apporte presque rien et ajoute une dépendance externe.
   SIL OFL 1.1). Leland (MuseScore, OFL) est une alternative équivalente.
   Bravura est le choix par défaut.
 - **Extraction** : un script fonttools lancé une fois, avec `uv`, génère
-  `src/cithare/glyphs/glyphs.json`, chargé par `cithare.glyphs`. Pour chaque glyphe
+  `src/cithare/glyphs/glyphs.json`, chargé par `cithare.glyphs.smufl`. Pour chaque glyphe
   utile (une vingtaine), le fichier contient :
   - le contour, sous forme de commandes move, line et curve ;
   - la boîte englobante, qui sert aux tests de collision du layout ;

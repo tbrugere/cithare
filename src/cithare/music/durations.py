@@ -1,6 +1,6 @@
 """Written note values: how a duration is notated (base value and dots).
 
-Durations are exact fractions of a quarter note, as in `cithare.music`.
+Durations are exact fractions of a quarter note, as in `cithare.music.score`.
 """
 
 from enum import Enum

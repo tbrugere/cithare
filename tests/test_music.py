@@ -3,7 +3,7 @@ from fractions import Fraction
 import pytest
 
 from cithare.glyphs import symbols
-from cithare.music import (
+from cithare.music.score import (
     EVENT_TYPES,
     Chord,
     ChordChange,

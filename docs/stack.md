@@ -39,10 +39,12 @@ Python pour les raisons suivantes :
 
 | Package | Contenu | Dépend de |
 |---|---|---|
-| `cithare.glyphs` | Contours SMuFL (`glyphs.json`, OFL), symboles composés (`symbols.py`) : définition, boîte englobante, dessin Cairo | rien dans le projet |
-| `cithare.music` | Hauteurs, durées (`durations.py`), événements, accords, partition. La table « valeur de note → symbole » est ici : le choix du glyphe appartient à l'événement | `glyphs` |
-| `cithare.layout` | Instrument, page et feuille (`instrument.py`), unités Pint (`units.py`), `Placed`, dessin de la feuille (`render.py`) | `music`, `glyphs` |
+| `cithare.glyphs` | Contours SMuFL (`glyphs.json`, OFL, chargés par `smufl.py`), symboles composés (`symbols.py`) : définition, boîte englobante, dessin Cairo | rien dans le projet |
+| `cithare.music` | Hauteurs, événements, accords, partition (`score.py`), durées (`durations.py`). La table « valeur de note → symbole » est ici : le choix du glyphe appartient à l'événement | `glyphs` |
+| `cithare.layout` | Instrument, page et feuille (`instrument.py`), unités Pint (`units.py`), `Placed` (`placed.py`), dessin de la feuille (`render.py`) | `music`, `glyphs` |
 | `cithare` (racine) | CLI et `config.py` | tout |
+
+Les `__init__.py` restent vides, sauf celui de la racine (CLI).
 
 Les dépendances vont dans un seul sens. `glyphs` ne doit jamais importer
 `music` : ça créerait un import circulaire, puisque `music` importe les
@@ -50,7 +52,7 @@ symboles.
 
 ## Conventions
 
-- **Modèle d'événements** (`cithare.music`) : `Event` est un `Protocol`
+- **Modèle d'événements** (`cithare.music.score`) : `Event` est un `Protocol`
   (pas d'ABC). `Note` et `Rest` sont des dataclasses figées marquées
   `@isevent`, sans héritage. ty vérifie au décorateur qu'elles satisfont le
   protocole, et le décorateur les enregistre dans `EVENT_TYPES`.
@@ -62,7 +64,7 @@ symboles.
     (`bbox`) et dessinés dans `cithare.glyphs.symbols`, ce qui permettra d'ajouter
     des variantes compactes (hampes plus courtes, etc.).
   - La mise en page prend les événements et renvoie des `Placed` (dans
-    `cithare.layout`) : l'événement, le symbole retenu et la position.
+    `cithare.layout.placed`) : l'événement, le symbole retenu et la position.
   - Pourquoi pas d'héritage explicite : le `Protocol` serait dans le MRO,
     et sa `property` `duration` (lecture seule) intercepterait l'affectation
     faite par le `__init__` de la dataclass. Avec héritage, une méthode

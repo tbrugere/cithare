@@ -27,7 +27,7 @@ import yaml
 
 from cithare.layout.instrument import Instrument, Page
 from cithare.layout.units import ureg
-from cithare.music import Pitch
+from cithare.music.score import Pitch
 
 
 class ConfigError(ValueError):

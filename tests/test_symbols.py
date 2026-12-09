@@ -2,8 +2,7 @@ from fractions import Fraction
 
 import pytest
 
-from cithare import glyphs
-from cithare.glyphs import symbols
+from cithare.glyphs import smufl, symbols
 from cithare.glyphs.symbols import NoteSymbol, RestSymbol, Symbol, bbox
 from cithare.music.durations import NoteValue, written_value
 
@@ -45,7 +44,7 @@ def test_note_stem_goes_up_on_the_right() -> None:
     """The stem starts at the head's stemUpSE anchor (relative to the head
     centre, which is the reference point) and is DEFAULT_STEM long."""
     b = bbox(symbols.QUARTER_NOTE)
-    head = glyphs.NOTEHEAD_BLACK
+    head = smufl.NOTEHEAD_BLACK
     centre_y = (head.bbox.top + head.bbox.bottom) / 2
     anchor = head.anchors["stemUpSE"]
     assert b.top == pytest.approx(anchor.y - centre_y - symbols.DEFAULT_STEM)
@@ -71,6 +70,6 @@ def test_horizontal_rest_is_wider_than_tall() -> None:
 
 def test_kinds() -> None:
     assert isinstance(symbols.EIGHTH_NOTE, NoteSymbol)
-    assert symbols.EIGHTH_NOTE.flag is glyphs.FLAG_8TH_UP
+    assert symbols.EIGHTH_NOTE.flag is smufl.FLAG_8TH_UP
     assert symbols.WHOLE_NOTE.stem_length is None
     assert isinstance(symbols.HORIZONTAL_QUARTER_REST, RestSymbol)
