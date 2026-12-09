@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-cithare = "cithare.cli:main"
+cithare = "cithare.__main__:run"
 
 [dependency-groups]
 dev = [

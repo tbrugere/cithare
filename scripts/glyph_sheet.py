@@ -104,11 +104,17 @@ def rotated_rests[S: cairo.Surface](cr: cairo.Context[S], x: float, y: float) ->
         label(cr, f"restQuarter {angle:g} deg", cx - 10, y + 12)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("output", type=Path)
-    args = parser.parse_args()
-    surface = cairo.PDFSurface(str(args.output), 210 * MM, 297 * MM)
+def get_argument_parser(
+    parser: argparse.ArgumentParser | None = None,
+) -> argparse.ArgumentParser:
+    if parser is None:
+        parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("output", type=Path, help="PDF file to write")
+    return parser
+
+
+def main(output: Path) -> None:
+    surface = cairo.PDFSurface(str(output), 210 * MM, 297 * MM)
     cr = cairo.Context(surface)
     cr.scale(MM, MM)
     for i, g in enumerate(glyphs.ALL):
@@ -121,4 +127,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = get_argument_parser()
+    arguments = parser.parse_args()
+    main(arguments.output)

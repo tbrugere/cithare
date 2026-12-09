@@ -18,6 +18,7 @@ Cubic outlines (CFF) are copied as is; quadratic segments (TrueType) are
 converted to cubics, so the file only ever holds move/line/cubic/close.
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -190,11 +191,22 @@ def main(font_path, metadata_path, out_path):
     print(f"wrote {len(entries)} glyphs to {out_path}", file=sys.stderr)
 
 
+def get_argument_parser(parser=None):
+    if parser is None:
+        parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("font", type=Path, help="Bravura.otf")
+    parser.add_argument("metadata", type=Path, help="font metadata (Bravura.json)")
+    parser.add_argument(
+        "output",
+        type=Path,
+        nargs="?",
+        default=Path(OUT_PATH),
+        help=f"default {OUT_PATH}",
+    )
+    return parser
+
+
 if __name__ == "__main__":
-    match sys.argv[1:]:
-        case [font_path, metadata_path]:
-            main(font_path, metadata_path, OUT_PATH)
-        case [font_path, metadata_path, out_path]:
-            main(font_path, metadata_path, out_path)
-        case _:
-            sys.exit(__doc__)
+    parser = get_argument_parser()
+    arguments = parser.parse_args()
+    main(arguments.font, arguments.metadata, arguments.output)
