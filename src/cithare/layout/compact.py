@@ -34,6 +34,7 @@ Computation is in millimetres with plain floats (see `geometry`).
 """
 
 import bisect
+import heapq
 import itertools
 import logging
 import math
@@ -109,6 +110,9 @@ class Style:
     phrase: int = 4
     """Measures per phrase, for block moves (phrases are not marked in
     the input; 4 measures suits most songs)."""
+    room_first: bool = True
+    """Raise first the airiest events (`compact_by_room`);
+    sweeps only finish the job if that is not enough."""
     time_limit: float = 10.0
     """Seconds of sweeping before keeping the current (valid) layout."""
 
@@ -147,6 +151,9 @@ class _Compactor:
         self.choice = [0] * len(xs)
         self.ys = [0.0] * len(xs)
         self.rects: list[tuple[Rect, ...]] = [() for _ in xs]
+        self.bottom = math.inf
+        """Lowest page position; `below` holds the events past it."""
+        self.below: set[int] = set()
         self.block_rise = to_mm(style.block_rise)
         self.block_ends: dict[int, list[int]] = {}
         """For an event starting a measure, the ends (exclusive) of the
@@ -162,6 +169,14 @@ class _Compactor:
         self.choice[i] = choice
         self.ys[i] = y
         self.rects[i] = self._rects_at(i, self.options[i][choice], y)
+        if max(r.bottom for r in self.rects[i]) > self.bottom:
+            self.below.add(i)
+        else:
+            self.below.discard(i)
+
+    @property
+    def fits(self) -> bool:
+        return not self.below
 
     def _ref(self, i: int) -> Pt:
         return (self.xs[i], self.ys[i])
@@ -327,6 +342,16 @@ class _Compactor:
         its options (earlier options win ties)."""
         current = self.ys[i]
         window_top = self.top if self.max_move is None else current - self.max_move
+        target = self._target(i, window_top)
+        if target is None:
+            return False
+        self._set(i, target[1], target[0])
+        return True
+
+    def _target(self, i: int, window_top: float) -> tuple[float, int] | None:
+        """Highest valid (y, option) for event i in [window_top, its y),
+        or None. Records blockers in `_blockers`."""
+        current = self.ys[i]
         if self.max_rise is not None and i > 0:
             window_top = max(window_top, self.ys[i - 1] - self.max_rise)
         extra: list[list[_Interval]] = [[] for _ in self.options[i]]
@@ -337,14 +362,51 @@ class _Compactor:
                 if y is not None and (best is None or y < best[0] - MOVE_EPS):
                     best = (y, c)
             if best is None:
-                return False
+                return None
             y, c = best
             # Safety net: the exact tests have the last word.
             if self._conflict(i, self.options[i][c], y) is None:
-                self._set(i, c, y)
-                return True
+                return best
             extra[c].append((y - MOVE_EPS, y + self.step, ()))
-        return False
+        return None
+
+    def compact_by_room(self, cap: float | None, deadline: float) -> None:
+        """Raise first the airiest events, those farthest below the event
+        before them, by at most `cap` at a time, until everything fits (or
+        nothing can move).
+
+        Events already close to the previous one are left alone, so the
+        space ends up spread over the page. An event that cannot move waits
+        until one of its blockers moves."""
+        n = len(self.xs)
+        version = [0] * n
+        dependents: dict[int, set[int]] = {}
+
+        def gap(i: int) -> float:
+            return self.ys[i] - self.ys[i - 1] if i > 0 else 0.0
+
+        queue = [(-gap(i), i, 0) for i in range(1, n)]
+        heapq.heapify(queue)
+
+        def push(i: int) -> None:
+            if 0 < i < n:
+                version[i] += 1
+                heapq.heappush(queue, (-gap(i), i, version[i]))
+
+        while queue and not self.fits and time.monotonic() < deadline:
+            _, i, v = heapq.heappop(queue)
+            if v != version[i]:
+                continue
+            self._blockers = {j for j in (i - 1, i + 1) if 0 <= j < n}
+            window_top = self.top if cap is None else self.ys[i] - cap
+            target = self._target(i, window_top)
+            if target is None:
+                for j in self._blockers:
+                    dependents.setdefault(j, set()).add(i)
+                continue
+            self._set(i, target[1], target[0])
+            for j in (i, i + 1, *dependents.pop(i, ())):
+                push(j)
 
     def _highest(
         self,
@@ -526,9 +588,12 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
     ]
     compactor = _Compactor(sheet, style, xs, options)
     compactor.block_ends = _block_ends(score, style.phrase)
-    compactor.start()
     page_bottom = to_mm(sheet.page.height) - to_mm(style.footer)
+    compactor.bottom = page_bottom
+    compactor.start()
     deadline = time.monotonic() + style.time_limit
+    if style.room_first:
+        compactor.compact_by_room(_mm_or_none(style.max_move), deadline)
     hard_rise = compactor.max_rise
     approach = -to_mm(style.approach_drop)
     phases = [
@@ -540,14 +605,14 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
     ]
     # Compacting further than the page is pointless, and space helps
     # reading: stop as soon as everything fits.
-    fits = compactor.first_below(page_bottom) is None
+    fits = compactor.fits
     for max_move, max_rise in phases:
         if fits:
             break
         compactor.max_move, compactor.max_rise = max_move, max_rise
         compactor.forget_blockers()
         while not fits and time.monotonic() < deadline and compactor.sweep():
-            fits = compactor.first_below(page_bottom) is None
+            fits = compactor.fits
     if time.monotonic() >= deadline:
         log.info("layout: time limit reached, keeping the current layout")
 

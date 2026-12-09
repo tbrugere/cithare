@@ -193,6 +193,24 @@ boîtes qui tient encore ; ça remplissait la page de façon uniforme mais
 coûtait jusqu'à 6 mises en page (6 s), et la marge n'est pas forcément le
 bon levier de lisibilité.
 
+**Les notes aérées d'abord** (idée de l'utilisateur). Avec l'arrêt dès
+que ça rentre, des passes de haut en bas laissent le haut tassé et le bas
+aéré : les premières notes partent presque à leur place et la gagnent en
+quelques passes, les dernières partent 20 à 30 cm sous la page. Ni un
+ordre aléatoire ni des pas plus petits n'y changent rien (essayés). On
+remonte donc d'abord la note la plus éloignée, verticalement, de celle
+qui la précède (file de priorité), de 4,4 mm au plus à la fois, jusqu'à
+ce que tout rentre ; une note bloquée attend qu'un de ses bloquants bouge.
+Les plus grands écarts se réduisent d'abord : l'espace se répartit sur la
+page, et les longues diagonales se raréfient (Moon River, Yesterday).
+0,2 à 1,3 s par morceau. Essayé avant : choisir la note qui a le plus de
+place au-dessus d'elle ; même idée, mais calculer cette place sur toute la
+hauteur coûtait trop (10 s sans finir Moon River). Les passes restent en
+renfort si la file ne suffit pas.
+
+Hypothèse de l'utilisateur, à vérifier : ce qui rend lisible, c'est que
+des notes proches dans le temps soient proches sur la page.
+
 **Blocs** (idée de l'utilisateur). Quand plus aucune note ne bouge seule,
 on essaie de remonter d'un seul tenant, depuis chaque début de mesure :
 tout jusqu'à la fin, sinon la phrase (`Style.phrase`, 4 mesures : les
