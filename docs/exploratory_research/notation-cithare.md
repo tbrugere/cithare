@@ -95,8 +95,10 @@ repère d'alignement.
   différent (hypothèse de l'utilisateur, plausible).
 - Aucune note n'est placée à droite de ces lignes : elles imposent aussi une
   **contrainte de mise en page**.
-- **Décision** : dans Cithare, la ligne de découpe est **réglable en angle et
-  en position**. Les valeurs seront mesurées sur les instruments réels.
+- **Décision** : la ligne de découpe n'est pas un réglage de la partition.
+  Elle est **calculée à partir de la géométrie de l'instrument** (voir
+  « Géométrie de l'instrument » plus bas) et de la note de la corde la plus
+  à gauche de la partition.
 
 ### En-tête
 
@@ -220,20 +222,13 @@ Ces éléments sont dessinés en rouge, sauf mention contraire :
 2. **Géométrie fixée par l'instrument** : ces valeurs forment un profil
    d'instrument, réglable et mesuré sur la vraie cithare. Elles doivent être
    justes au millimètre, ce qui impose une impression à l'échelle 100 %.
-   - l'**écart entre deux cordes** (paramètre, décision de l'utilisateur) ;
-   - la note de la corde la plus grave de l'instrument (Do) ;
-   - la ligne de découpe, définie par un **angle** et une **position**
-     (par exemple un point d'ancrage sur le bord de la feuille).
+   Les paramètres sont décrits dans « Géométrie de l'instrument » plus bas.
+   Ils ne dépendent que du modèle de cithare : on les saisit une fois dans
+   le fichier de configuration.
 
    S'y ajoute un réglage propre à chaque partition : la **corde la plus à
-   gauche** (Do, Ré, Ré#…), qui reçoit le trait épais.
-
-   Le calage repose sur la ligne de découpe. Les cordes doivent donc être
-   placées par rapport à elle, et non par rapport au bord gauche de la
-   feuille. Si la partition commence n cordes plus haut que la corde la plus
-   grave, il faut décaler la découpe de n × écart vers la gauche par rapport
-   aux cordes dessinées. Autrement dit, la position de la découpe est
-   calculée dans le repère de l'instrument, pas dans celui de la feuille.
+   gauche** (Do, Ré, Ré#…), qui reçoit le trait épais. Elle fixe la position
+   de la feuille sur l'instrument, et donc la ligne de découpe.
 3. **La mise en page se réduit surtout au placement vertical** :
    - éviter les chevauchements de libellés d'accords avec les liaisons ;
    - rester à gauche de la diagonale ;
@@ -242,21 +237,55 @@ Ces éléments sont dessinés en rouge, sauf mention contraire :
    transposition) pour que toutes les notes tombent sur des cordes existantes.
 5. **Entrées possibles** : saisie maison, ABC, MusicXML, MIDI. À étudier.
 
-## Valeurs par défaut des paramètres d'instrument
+## Géométrie de l'instrument
+
+Décision du 2026-12-09.
+
+Les cordes de mélodie sont verticales, chromatiques et régulièrement
+espacées. Leurs pieds sont alignés sur une horizontale. Leur sommet bute sur
+une paroi en biais, qui descend vers la droite (les cordes aiguës sont plus
+courtes). **Le bas de la feuille est calé au pied des cordes** (confirmé par
+l'utilisateur).
+
+Quatre paramètres, propres au modèle de cithare, suffisent :
+
+| Paramètre | Clé de config | Rôle |
+|---|---|---|
+| Note la plus grave | `instrument.lowest_note` | Note de la corde la plus à gauche de l'instrument |
+| Espacement entre deux cordes | `instrument.string_spacing` | |
+| Pente de la paroi | `instrument.wall_angle` | Angle avec l'horizontale |
+| Longueur de la corde la plus grave | `instrument.lowest_string_length` | Du pied de la corde à la paroi : donne la hauteur de la paroi |
+
+Avec la note de la corde la plus à gauche de la partition, on connaît la
+position de la feuille. On en déduit :
+
+- `décalage = note de départ − note la plus grave`, en demi-tons, donc en
+  cordes ;
+- la paroi coupe la corde de la feuille d'indice `i` à la hauteur
+  `longueur_grave − (i + décalage) × écart × tan(pente)`, mesurée depuis le
+  bas de la feuille ;
+- la ligne de découpe est cette droite, limitée au rectangle de la page.
+
+Les réglages de page (format, marge entre le bord gauche et la corde la plus
+à gauche) sont dans une section `page` séparée. Le tout est lu dans
+`~/.config/cithare/config.yaml` (voir `cithare.config`).
+
+## Valeurs par défaut
 
 Ces valeurs sont mesurées dans les tracés vectoriels des exemples, avec un
 script pypdf jetable qui n'est pas dans le dépôt. Ce sont des **valeurs par
 défaut**, pas des mesures de l'instrument : les vraies mesures viendront plus
-tard, et tout reste paramétrable.
+tard.
 
 | Paramètre | Défaut | D'où ça vient |
 |---|---|---|
 | Format de page | A4 portrait (210 × 297 mm) | Format de tous les exemples |
 | Écart entre deux cordes | **9,0 mm** | Écarts entre lignes de cordes : 17,9 à 18,1 mm pour deux cordes, 27,0 mm pour trois (Scarborough Fair) |
-| Corde la plus à gauche | Do, à **11,5 mm** du bord gauche | Trait épais de Scarborough Fair |
-| Nombre de cordes visibles | environ 23 (Do → La# de l'octave suivante) | Bandeau. La largeur A4 limite à ⌊(210 − 11,5) / 9⌋ + 1 = 23 |
-| Angle de la découpe | **33° par rapport à la verticale** (pente dx/dy ≈ −0,652) | Les quatre diagonales sont parallèles, à 0,5° près |
-| Position de la découpe | Elle coupe le haut de la page à **corde la plus à gauche + 117 mm** (ligne du milieu) | Scarborough Fair : trois lignes en tirets à +114, +117 et +120 mm, une ligne en pointillés à +143 mm |
+| Marge gauche | corde la plus à gauche à **11,5 mm** du bord gauche | Trait épais de Scarborough Fair |
+| Nombre de cordes visibles | environ 23 | La largeur A4 limite à ⌊(210 − 11,5) / 9⌋ + 1 = 23 |
+| Note la plus grave | **Do 4** | Les exemples sur Do commencent à la première corde. L'octave n'est **pas vérifiée** |
+| Pente de la paroi | **57° avec l'horizontale** | Les quatre diagonales sont à 33° de la verticale, parallèles à 0,5° près |
+| Longueur de la corde la plus grave | **477 mm** | Déduite : la ligne du milieu de Scarborough Fair coupe le haut de la page à corde la plus à gauche + 117 mm, soit une paroi à 180 mm au-dessus du haut de la feuille sur cette corde (297 + 180). Autres lignes : +114, +120 (tirets) et +143 mm (pointillés) |
 
 Vérification du décalage de la découpe avec la corde de départ : par rapport
 à Scarborough Fair (départ sur Do), les diagonales sont décalées de −20 mm
@@ -264,13 +293,8 @@ sur La vie en rose (départ sur Ré, −18 mm attendus) et de −26,7 mm sur El
 Condor Pasa (départ sur Ré#, −27 mm attendus). C'est cohérent à la précision
 d'un tracé fait à la main.
 
-**Point à éclaircir** : la découpe ne fixe qu'un degré de liberté. Glisser
-la feuille le long du bord en biais la déplace aussi horizontalement.
-Qu'est-ce qui fixe le second ? Le bas de la feuille calé contre le
-cordier ? Selon la réponse, la position de la découpe devra être exprimée par
-rapport au bas de la page plutôt qu'au haut.
-
 ## Questions ouvertes
 
-- Mesures à faire : nombre de cordes de mélodie, écartement (mm), angle et
-  position de la ligne de découpe, pour chaque modèle visé.
+- Mesures à faire, pour chaque modèle visé : note la plus grave, écartement,
+  pente de la paroi, longueur de la corde la plus grave. Éventuellement le
+  nombre de cordes de mélodie, qui borne les notes jouables.

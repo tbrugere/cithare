@@ -27,8 +27,9 @@ un espace libre, tant que rien ne se chevauche (précision de l'utilisateur).
 3. **Segments contre notes** : un segment ne traverse aucune boîte de note,
    sauf celles de ses deux extrémités.
 4. **Zone utile** : chaque note reste entre l'en-tête et le bandeau, et à
-   gauche de la ligne de découpe. Celle-ci est réglable en angle et en
-   position.
+   gauche de la ligne de découpe. Celle-ci est calculée à partir de la
+   géométrie de l'instrument et de la corde la plus à gauche (voir
+   `exploratory_research/notation-cithare.md`).
 5. **Notes répétées** : deux notes consécutives sur la même corde
    s'empilent verticalement et sont reliées par un trait vertical.
 6. **Éléments portés par un segment** : il doit rester assez de longueur pour

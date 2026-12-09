@@ -32,6 +32,7 @@ Python pour les raisons suivantes :
 | Texte (plus tard) | Pango via PyGObject |
 | Unités physiques | Pint (`cithare.units`) |
 | Import de formats musicaux (plus tard) | music21 |
+| Configuration (géométrie de l'instrument, page) | YAML (PyYAML, `safe_load`), `~/.config/cithare/config.yaml` ; unités écrites en clair (`9 mm`) et lues par Pint |
 | Interface en ligne de commande | argparse ; interface graphique probablement avec Gooey, qui la génère depuis argparse |
 
 ## Conventions

@@ -13,6 +13,11 @@ pycairo has to build from source).
     uv run ty check
     uv run ruff check . && uv run ruff format .
     uv run cithare out.pdf          # empty sheet, Cairo smoke test
+    uv run cithare --leftmost D4 --config my.yaml out.pdf
+
+Instrument geometry (lowest note, string spacing, wall angle, lowest string
+length) and page settings live in `~/.config/cithare/config.yaml`; format in
+`src/cithare/config.py`.
 
 `src/cithare/glyphs.json` is generated from the Bravura SMuFL font (OFL, see
 `src/cithare/GLYPHS_LICENSE`) by `scripts/extract_glyphs.py`; the
