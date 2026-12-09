@@ -10,9 +10,16 @@ from pathlib import Path
 
 import cairo
 
-from cithare.glyphs.symbols import draw_symbol
+from cithare.glyphs import smufl
+from cithare.glyphs.symbols import Placement, draw_glyph, draw_symbol
 from cithare.layout.instrument import Sheet
-from cithare.layout.marks import BAR_LENGTH
+from cithare.layout.marks import (
+    BAR_LENGTH,
+    MARK_FONT,
+    REPEAT_GAP,
+    repeat_scale,
+    repeat_width,
+)
 from cithare.layout.placed import BarLine, Layout
 from cithare.layout.text import Font
 from cithare.layout.units import to_mm, to_pt
@@ -97,7 +104,7 @@ def _draw_title[S: cairo.Surface](
 
 def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
     """Lines joining the events, symbols, tie brackets, chord labels, bar
-    lines."""
+    lines and repeat signs, ending numbers."""
     space = to_mm(layout.staff_space)
     points = [(to_mm(p.x), to_mm(p.y)) for p in layout.placed]
     cr.save()
@@ -139,6 +146,10 @@ def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
     cr.set_source_rgb(*MARK_RED)
     for bar in layout.bars:
         _draw_bar_line(cr, bar, space)
+    MARK_FONT.apply(cr)
+    for note in layout.annotations:
+        cr.move_to(to_mm(note.x), to_mm(note.y))
+        cr.show_text(note.text)
     cr.restore()
 
 
@@ -153,8 +164,37 @@ def _across(bar: BarLine, half: float) -> tuple[float, float, float, float]:
 def _draw_bar_line[S: cairo.Surface](
     cr: cairo.Context[S], bar: BarLine, space: float
 ) -> None:
+    if bar.repeat_start or bar.repeat_end:
+        _draw_repeat(cr, bar, space)
+        return
     x0, y0, x1, y1 = _across(bar, BAR_LENGTH * space / 2)
     cr.set_line_width(BAR_WIDTH)
     cr.move_to(x0, y0)
     cr.line_to(x1, y1)
     cr.stroke()
+
+
+def _draw_repeat[S: cairo.Surface](
+    cr: cairo.Context[S], bar: BarLine, space: float
+) -> None:
+    """SMuFL repeat signs, turned so that their dots point along the melody
+    line: ‖: towards what follows, :‖ towards what precedes."""
+    a = math.radians(bar.angle)
+    x, y = to_mm(bar.x), to_mm(bar.y)
+    if bar.repeat_start and bar.repeat_end:
+        shift = (repeat_width(space) + REPEAT_GAP * space) / 2
+        signs = [(smufl.REPEAT_RIGHT, -shift), (smufl.REPEAT_LEFT, shift)]
+    elif bar.repeat_start:
+        signs = [(smufl.REPEAT_LEFT, 0.0)]
+    else:
+        signs = [(smufl.REPEAT_RIGHT, 0.0)]
+    for glyph, along in signs:
+        draw_glyph(
+            cr,
+            glyph,
+            x + along * math.cos(a),
+            y + along * math.sin(a),
+            repeat_scale(space),
+            Placement.CENTER,
+            bar.angle,
+        )

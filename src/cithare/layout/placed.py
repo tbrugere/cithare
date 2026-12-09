@@ -40,6 +40,20 @@ class BarLine:
     angle: float
     """Direction of the melody line there, in degrees, clockwise from the x
     axis: the bar line is drawn perpendicular to it."""
+    repeat_start: bool = False
+    """Drawn as a start repeat sign ‖: instead, dots towards what follows."""
+    repeat_end: bool = False
+    """Drawn as an end repeat sign :‖ instead (:‖: if both)."""
+
+
+@dataclass(frozen=True)
+class Annotation:
+    """A red text next to an event: an ending number."""
+
+    text: str
+    x: Length
+    y: Length
+    """Start of the text's baseline."""
 
 
 @dataclass(frozen=True)
@@ -53,3 +67,5 @@ class Layout:
     chord_font: Font
     """The font the labels were measured with."""
     bars: list[BarLine] = field(default_factory=list[BarLine])
+    """Bar lines and repeat signs."""
+    annotations: list[Annotation] = field(default_factory=list[Annotation])

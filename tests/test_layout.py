@@ -22,7 +22,7 @@ from cithare.layout.compact import (
 )
 from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
 from cithare.layout.instrument import Sheet
-from cithare.layout.marks import core_rect
+from cithare.layout.marks import MARK_FONT, core_rect, symbol_rect
 from cithare.layout.placed import Layout
 from cithare.layout.text import ink_box
 from cithare.layout.units import Q_, mm, to_mm
@@ -256,3 +256,30 @@ def test_bar_lines_need_two_events() -> None:
     top, bottom = (core_rect(p, space) for p in layout.placed)
     assert bar.angle == pytest.approx(90)
     assert to_mm(bar.y) == pytest.approx((top.bottom + bottom.top) / 2)
+
+
+def test_repeat_signs_and_ending_numbers() -> None:
+    score = read_score(DATA / "repeats.abc")
+    layout = lay_out(score, Sheet(leftmost=min(n.pitch for n in score.notes())))
+    signs = [(b.repeat_start, b.repeat_end) for b in layout.bars]
+    # Bars at 2, 4, ... 16, plus the repeats at 0 and 18.
+    assert len(signs) == 10
+    assert signs[0] == (True, False)  # above the first note
+    assert signs[4] == (False, True)  # offset 8, end of the first ending
+    assert signs[5] == (True, False)  # offset 10
+    assert signs[-1] == (False, True)  # below the last note
+    assert signs.count((False, False)) == 6
+    space = to_mm(layout.staff_space)
+    first, last = layout.placed[0], layout.placed[-1]
+    assert to_mm(layout.bars[0].y) < symbol_rect(first, space).top
+    assert to_mm(layout.bars[-1].y) > symbol_rect(last, space).bottom
+    assert layout.bars[0].angle == layout.bars[-1].angle == 90
+
+    assert [a.text for a in layout.annotations] == ["1.", "2."]
+    points = [(to_mm(p.x), to_mm(p.y)) for p in layout.placed]
+    for a in layout.annotations:
+        box = ink_box(a.text, MARK_FONT).shifted(to_mm(a.x), to_mm(a.y))
+        assert not any(box.overlaps(r) for r in boxes(layout))
+        assert not any(
+            segment_hits_rect(p, q, box) for p, q in itertools.pairwise(points)
+        )

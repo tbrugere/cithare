@@ -297,5 +297,21 @@ visible** du segment, entre la tête (ou le silence) de départ et celle
 d'arrivée (hampes, crochets et points ignorés). Pas de barre au début du
 morceau, ni dans le dernier événement.
 
+**Reprises.** Elles ne sont pas dépliées : la partition est gravée telle
+qu'écrite. Une barre de reprise remplace la barre de mesure au même
+endroit, par les signes SMuFL ‖: et :‖ (rouges) tournés selon le segment,
+les points du côté du passage répété ; :‖: si une fin et un début
+tombent ensemble. Une reprise au tout début se dessine au-dessus de la
+première note, une reprise à la toute fin sous la dernière : c'est le
+« double trait rouge avec deux points sous la note de fin de reprise »
+des exemples.
+
+**Fins alternatives.** Le numéro (« 1. », « 2. ») s'écrit en rouge à côté
+de la première note de chaque fin : à gauche, à droite, puis au-dessus ou
+au-dessous, à la première place qui ne touche ni note, ni libellé, ni
+trait, ni barre, et reste dans la page. Faute de place libre, il va là où
+il touche le moins de choses, avec un avertissement. Pas de crochet de
+volta : les exemples n'en ont pas, et il couperait la mélodie.
+
 Pistes : d'autres ordres de passe (heuristiques), accélérer les tests de
 collision si les morceaux réels sont lents, repli « écrire plus petit ».

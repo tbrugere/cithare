@@ -57,7 +57,7 @@ from cithare.layout.geometry import (
     strip_yrange,
 )
 from cithare.layout.instrument import Sheet
-from cithare.layout.marks import bar_lines
+from cithare.layout.marks import annotations, bar_lines
 from cithare.layout.placed import ChordLabel, Layout, Placed
 from cithare.layout.text import Font, ink_box
 from cithare.layout.units import Q_, Length, mm, to_mm
@@ -667,9 +667,19 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
             chord_labels.append(
                 ChordLabel(chord.symbol, Q_(x + lx, mm), Q_(y + ly, mm))
             )
-    bars = bar_lines(score.bars, score.offsets(), placed, space)
+    bars = bar_lines(score, placed, space)
+    notes = annotations(
+        score,
+        sheet,
+        placed,
+        chord_labels,
+        style.chord_font,
+        bars,
+        space,
+        to_mm(style.header),
+    )
     return Layout(
-        sheet, style.staff_space, placed, chord_labels, style.chord_font, bars
+        sheet, style.staff_space, placed, chord_labels, style.chord_font, bars, notes
     )
 
 

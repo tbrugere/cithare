@@ -1,23 +1,61 @@
-"""Marks added on top of the laid-out melody: bar lines.
+"""Marks added on top of the laid-out melody: bar lines, repeat signs,
+ending numbers.
 
 They are placed once the events are, and never move them: the layout
-(`cithare.layout.compact`) knows nothing of them.
+(`cithare.layout.compact`) knows nothing of them. Texts go next to their
+event, where they hit nothing if possible (docs/layout.md).
 
 Computation is in millimetres with plain floats, like the layout.
 """
 
 import bisect
+import itertools
+import logging
 import math
 from collections.abc import Sequence
-from fractions import Fraction
+from dataclasses import dataclass
 
-from cithare.glyphs.symbols import core_bbox
-from cithare.layout.geometry import Pt, Rect
-from cithare.layout.placed import BarLine, Placed
+from cithare.glyphs import smufl
+from cithare.glyphs.symbols import bbox, core_bbox
+from cithare.layout.geometry import Pt, Rect, segment_hits_rect
+from cithare.layout.instrument import Sheet
+from cithare.layout.placed import Annotation, BarLine, ChordLabel, Placed
+from cithare.layout.text import Font, ink_box
 from cithare.layout.units import Q_, mm, to_mm
+from cithare.music.score import Repeat, Score
+
+log = logging.getLogger(__name__)
 
 BAR_LENGTH = 1.6
 """Length of a bar line across the melody line, in staff spaces."""
+REPEAT_LENGTH = 2.4
+"""Length of a repeat sign across the melody line, in staff spaces."""
+REPEAT_GAP = 0.3
+"""Between the two halves of a :‖: sign, in staff spaces."""
+MARK_FONT = Font(bold=True, size=3.0)
+"""Ending numbers."""
+MARK_GAP = 0.6
+"""Between an event and a text next to it, in mm."""
+
+
+def repeat_scale(space: float) -> float:
+    """Size of a staff space for the repeat glyphs (`smufl.REPEAT_LEFT` is
+    4 staff spaces tall), in mm."""
+    return REPEAT_LENGTH * space / 4
+
+
+def repeat_width(space: float) -> float:
+    """Extent of one repeat sign along the melody line, in mm."""
+    b = smufl.REPEAT_LEFT.bbox
+    return (b.right - b.left) * repeat_scale(space)
+
+
+def symbol_rect(p: Placed, space: float) -> Rect:
+    """Box of a placed event's symbol, on the page, in mm."""
+    b = bbox(p.symbol)
+    return Rect(
+        b.left * space, b.top * space, b.right * space, b.bottom * space
+    ).shifted(to_mm(p.x), to_mm(p.y))
 
 
 def core_rect(p: Placed, space: float) -> Rect:
@@ -48,8 +86,8 @@ def _exit(p: Pt, d: Pt, r: Rect) -> float:
 
 def link_point(a: Placed, b: Placed, space: float) -> tuple[Pt, float]:
     """Middle of the visible part of the line from `a` to `b` (outside the
-    note heads and rests), and the line's direction in degrees, clockwise from the x
-    axis."""
+    note heads and rests), and the line's direction in degrees, clockwise
+    from the x axis."""
     pa, pb = (to_mm(a.x), to_mm(a.y)), (to_mm(b.x), to_mm(b.y))
     d = (pb[0] - pa[0], pb[1] - pa[1])
     if d == (0.0, 0.0):
@@ -61,24 +99,137 @@ def link_point(a: Placed, b: Placed, space: float) -> tuple[Pt, float]:
     return (pa[0] + t * d[0], pa[1] + t * d[1]), angle
 
 
-def bar_lines(
-    bars: Sequence[Fraction],
-    offsets: Sequence[Fraction],
-    placed: Sequence[Placed],
-    space: float,
-) -> list[BarLine]:
+def bar_lines(score: Score, placed: Sequence[Placed], space: float) -> list[BarLine]:
     """A bar line for each bar between two events, on the line joining
-    them.
+    them; repeat signs instead where the score has some.
 
     Events fill the time, so a bar falls at the start of an event; it goes
     on the line coming into that event, halfway along its visible part
-    (docs/layout.md). None at the start, nor inside the last event.
+    (docs/layout.md). No plain bar line at the start, nor inside the last
+    event; a repeat sign there goes above the first event or below the
+    last.
     """
+    offsets = score.offsets()
+    end = score.duration
+    starts = {r.offset for r in score.repeats if r.repeat is Repeat.START}
+    ends = {r.offset for r in score.repeats if r.repeat is Repeat.END}
     result: list[BarLine] = []
-    for bar in bars:
-        i = bisect.bisect_left(offsets, bar)  # first event at or after it
-        if bar <= 0 or i >= len(placed):
+    for offset in sorted({*score.bars, *starts, *ends}):
+        flags = (offset in starts, offset in ends)
+        i = bisect.bisect_left(offsets, offset)  # first event at or after it
+        if offset > 0 and i < len(placed):
+            (x, y), angle = link_point(placed[i - 1], placed[i], space)
+        elif any(flags) and offset == 0:
+            r = symbol_rect(placed[0], space)
+            x, y, angle = to_mm(placed[0].x), r.top - _outside(flags, space), 90.0
+        elif any(flags) and offset >= end:
+            r = symbol_rect(placed[-1], space)
+            x, y, angle = to_mm(placed[-1].x), r.bottom + _outside(flags, space), 90.0
+        else:
             continue
-        (x, y), angle = link_point(placed[i - 1], placed[i], space)
-        result.append(BarLine(Q_(x, mm), Q_(y, mm), angle))
+        result.append(BarLine(Q_(x, mm), Q_(y, mm), angle, *flags))
+    return result
+
+
+def _outside(flags: tuple[bool, bool], space: float) -> float:
+    """From a head to the centre of a repeat sign drawn beyond it."""
+    halves = 2 if all(flags) else 1
+    return MARK_GAP + halves * repeat_width(space) / 2 + REPEAT_GAP * space
+
+
+def bar_line_rect(bar: BarLine, space: float) -> Rect:
+    """Box around a bar line or repeat sign, in mm."""
+    half = (REPEAT_LENGTH if bar.repeat_start or bar.repeat_end else BAR_LENGTH) / 2
+    reach = half * space + repeat_width(space)
+    x, y = to_mm(bar.x), to_mm(bar.y)
+    return Rect(x - reach, y - reach, x + reach, y + reach)
+
+
+# --- Texts next to events
+
+
+@dataclass
+class _Obstacles:
+    rects: list[Rect]
+    lines: list[tuple[Pt, Pt]]
+    sheet: Sheet
+    top: float
+
+    def clear(self, r: Rect) -> bool:
+        width = to_mm(self.sheet.page.width)
+        wall = to_mm(self.sheet.wall_y(Q_(r.right, mm)))
+        if r.left < 0 or r.right > width or r.top < max(self.top, wall):
+            return False
+        return self.hits(r) == 0
+
+    def hits(self, r: Rect) -> int:
+        return sum(r.overlaps(o) for o in self.rects) + sum(
+            segment_hits_rect(a, b, r) for a, b in self.lines
+        )
+
+
+def _candidates(ink: Rect, near: Rect, y: float) -> list[Pt]:
+    """Origins (start of baseline) putting a text of box `ink` around the
+    box `near` of an event whose head is at height `y`: left, right, then
+    above and below on either side."""
+    g = MARK_GAP
+    middle = y - (ink.top + ink.bottom) / 2
+    left = near.left - g - ink.right
+    right = near.right + g - ink.left
+    above = near.top - g - ink.bottom
+    below = near.bottom + g - ink.top
+    return [
+        (left, middle),
+        (right, middle),
+        (left, above),
+        (right, above),
+        (left, below),
+        (right, below),
+    ]
+
+
+def annotations(
+    score: Score,
+    sheet: Sheet,
+    placed: Sequence[Placed],
+    labels: Sequence[ChordLabel],
+    chord_font: Font,
+    bars: Sequence[BarLine],
+    space: float,
+    top: float,
+) -> list[Annotation]:
+    """Ending numbers ("1.", "2."), next to the first event of the
+    ending."""
+    offsets = score.offsets()
+    events = [symbol_rect(p, space) for p in placed]
+    points = [(to_mm(p.x), to_mm(p.y)) for p in placed]
+    obstacles = _Obstacles(
+        [
+            *events,
+            *(
+                ink_box(label.text, chord_font).shifted(to_mm(label.x), to_mm(label.y))
+                for label in labels
+            ),
+            *(bar_line_rect(b, space) for b in bars),
+        ],
+        list(itertools.pairwise(points)),
+        sheet,
+        top,
+    )
+    wanted = [
+        (bisect.bisect_right(offsets, e.offset) - 1, f"{e.number}.")
+        for e in score.endings
+    ]
+    result: list[Annotation] = []
+    for i, text in wanted:
+        ink = ink_box(text, MARK_FONT)
+        options = _candidates(ink, events[i], points[i][1])
+        free = [o for o in options if obstacles.clear(ink.shifted(*o))]
+        if free:
+            x, y = free[0]
+        else:
+            x, y = min(options, key=lambda o: obstacles.hits(ink.shifted(*o)))
+            log.warning("%r: no free room next to event %d, drawn over", text, i + 1)
+        obstacles.rects.append(ink.shifted(x, y))
+        result.append(Annotation(text, Q_(x, mm), Q_(y, mm)))
     return result
