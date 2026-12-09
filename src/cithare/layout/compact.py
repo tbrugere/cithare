@@ -43,9 +43,10 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from cithare.glyphs.symbols import Symbol, bbox
-from cithare.layout.anneal import Annealer, Energy, Schedule
+from cithare.layout.anneal import BAND, Annealer, Energy, Schedule
 from cithare.layout.geometry import (
     EPS,
+    BandIndex,
     Pt,
     Rect,
     bounding,
@@ -160,6 +161,10 @@ class _Compactor:
         self.choice = [0] * len(xs)
         self.ys = [0.0] * len(xs)
         self.rects: list[tuple[Rect, ...]] = [() for _ in xs]
+        self.event_index = BandIndex(BAND)
+        self.line_index = BandIndex(BAND)
+        """Events (their boxes) and lines (by first event) by band of the
+        page, to look only near what moves."""
         self.bottom = math.inf
         """Lowest page position; `below` holds the events past it."""
         self.below: set[int] = set()
@@ -179,6 +184,12 @@ class _Compactor:
         self.choice[i] = choice
         self.ys[i] = y
         self.rects[i] = self._rects_at(i, self.options[i][choice], y)
+        rects = self.rects[i]
+        self.event_index.put(i, min(r.top for r in rects), max(r.bottom for r in rects))
+        for k in (i - 1, i):
+            if 0 <= k < len(self.xs) - 1:
+                y0, y1 = self.ys[k], self.ys[k + 1]
+                self.line_index.put(k, min(y0, y1), max(y0, y1))
         if max(r.bottom for r in self.rects[i]) > self.bottom:
             self.below.add(i)
         else:
@@ -224,10 +235,10 @@ class _Compactor:
         top = min(r.top for r in rects)
         bottom = max(r.bottom for r in rects)
         jump = 0.0
-        for j, others in enumerate(self.rects):
+        for j in sorted(self.event_index.near(top, bottom)):
             if j == i:
                 continue
-            for other in others:
+            for other in self.rects[j]:
                 if other.bottom < top or other.top > bottom:
                     continue
                 for r in rects:
@@ -263,7 +274,7 @@ class _Compactor:
     ) -> bool:
         """Fixed segments against the moving boxes and segments."""
         xs, ys = self.xs, self.ys
-        for k in range(len(xs) - 1):
+        for k in sorted(self.line_index.near(moving.top, moving.bottom)):
             if k in (i - 1, i):
                 continue  # the two segments that move
             x0, x1, y0, y1 = xs[k], xs[k + 1], ys[k], ys[k + 1]
@@ -284,10 +295,10 @@ class _Compactor:
 
     def _boxes_clear(self, i: int, own: list[tuple[int, Pt, Pt]], moving: Rect) -> bool:
         """Moving segments against fixed boxes, but their own far end's."""
-        for j, others in enumerate(self.rects):
+        for j in sorted(self.event_index.near(moving.top, moving.bottom)):
             if j == i:
                 continue
-            for r in others:
+            for r in self.rects[j]:
                 if moving.apart(r):
                     continue
                 if any(j != end and segment_hits_rect(p, q, r) for end, p, q in own):
@@ -488,10 +499,10 @@ class _Compactor:
         """Other boxes against the event's boxes and lines."""
         x = self.xs[i]
         result: list[_Interval] = []
-        for j, others in enumerate(self.rects):
+        for j in sorted(self.event_index.near(region.top, region.bottom)):
             if j == i:
                 continue
-            for o in others:
+            for o in self.rects[j]:
                 if region.apart(o):
                     continue
                 for r in own:
@@ -511,7 +522,7 @@ class _Compactor:
         x = self.xs[i]
         result: list[_Interval] = []
         xs, ys = self.xs, self.ys
-        for k in range(len(xs) - 1):
+        for k in sorted(self.line_index.near(region.top, region.bottom)):
             if k in (i - 1, i):
                 continue
             x0, x1, y0, y1 = xs[k], xs[k + 1], ys[k], ys[k + 1]

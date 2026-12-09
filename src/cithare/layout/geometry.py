@@ -216,3 +216,38 @@ def _vertical_shadow(p: Pt, obstacle: list[Pt]) -> tuple[float, float] | None:
     if a > p[1] + EPS:
         return a, math.inf
     return -math.inf, math.inf
+
+
+class BandIndex:
+    """Items (by id) filed by the horizontal bands of the page their
+    vertical extent crosses, to find what lies near a region without
+    looking at the whole page."""
+
+    def __init__(self, band: float) -> None:
+        self.band = band
+        self.bands: dict[int, set[int]] = {}
+        self.where: dict[int, range] = {}
+
+    def _span(self, top: float, bottom: float) -> range:
+        return range(math.floor(top / self.band), math.floor(bottom / self.band) + 1)
+
+    def put(self, item: int, top: float, bottom: float) -> None:
+        """File `item` (again) for the vertical extent top..bottom."""
+        span = self._span(top, bottom)
+        old = self.where.get(item)
+        if old == span:
+            return
+        if old is not None:
+            for b in old:
+                self.bands[b].discard(item)
+        for b in span:
+            self.bands.setdefault(b, set()).add(item)
+        self.where[item] = span
+
+    def near(self, top: float, bottom: float) -> set[int]:
+        """Items whose bands meet top..bottom (a superset of those whose
+        extent does)."""
+        found: set[int] = set()
+        for b in self._span(top, bottom):
+            found |= self.bands.get(b, set())
+        return found

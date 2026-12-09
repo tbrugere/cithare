@@ -26,15 +26,20 @@ Energy changes are computed locally: only what involves the moved events.
 
 import math
 import random
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from cithare.layout.geometry import (
+    BandIndex,
     Pt,
     Rect,
     bounding,
     segment_hits_rect,
     segments_cross,
 )
+
+BAND = 10.0
+"""Height of the bands of the spatial index, in mm."""
 
 
 @dataclass(frozen=True)
@@ -97,6 +102,11 @@ class Annealer:
         self.rects = [self._rects(i, self.choice[i], self.ys[i]) for i in range(self.n)]
         self.ebox = [bounding([], rects) for rects in self.rects]
         """Box around each event's boxes, for cheap rejections."""
+        self.event_index = BandIndex(BAND)
+        self.line_index = BandIndex(BAND)
+        """Events (their boxes) and lines (by first event) by band."""
+        for i in range(self.n):
+            self._file(i)
 
     # --- Geometry of the state
 
@@ -148,8 +158,16 @@ class Annealer:
             [p for k in segs for p in (self._ref(k), self._ref(k + 1))],
             tuple(self.ebox[i] for i in moved),
         )
-        near = [j for j in range(self.n) if not region.apart(self.ebox[j])]
-        lines = [k for k in range(self.n - 1) if self._near_line(k, region)]
+        near = sorted(
+            j
+            for j in self.event_index.near(region.top, region.bottom)
+            if not region.apart(self.ebox[j])
+        )
+        lines = sorted(
+            k
+            for k in self.line_index.near(region.top, region.bottom)
+            if self._near_line(k, region)
+        )
         return (
             self._box_overlaps(moved, near)
             + self._line_crossings(segs, lines)
@@ -176,14 +194,24 @@ class Annealer:
                 )
         return count
 
+    def _extent(self, k: int) -> tuple[float, float, float, float]:
+        """Box of line k: left, top, right, bottom."""
+        x0, x1, y0, y1 = self.xs[k], self.xs[k + 1], self.ys[k], self.ys[k + 1]
+        return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+
     def _line_crossings(self, segs: list[int], lines: list[int]) -> int:
         """Moving lines against lines near them (not sharing an end)."""
         count = 0
         moving = set(segs)
+        boxes = {s: self._extent(s) for s in segs}
         for k in lines:
+            kl, kt, kr, kb = self._extent(k)
             a, b = self._ref(k), self._ref(k + 1)
             for s in segs:
                 if abs(s - k) <= 1 or (k in moving and k < s):
+                    continue
+                sl, st, sr, sb = boxes[s]
+                if sr < kl or kr < sl or sb < kt or kb < st:
                     continue
                 count += segments_cross(a, b, self._ref(s), self._ref(s + 1))
         return count
@@ -195,16 +223,23 @@ class Annealer:
         against the other boxes near them (never a line's own ends)."""
         count = 0
         for k in lines:
-            a, b = self._ref(k), self._ref(k + 1)
-            for i in moved:
-                if i not in (k, k + 1):
-                    count += sum(segment_hits_rect(a, b, r) for r in self.rects[i])
+            count += self._hits(k, (i for i in moved if i not in (k, k + 1)))
         for s in segs:
-            p, q = self._ref(s), self._ref(s + 1)
-            for j in near:
-                if j in (s, s + 1) or j in moved:
-                    continue
-                count += sum(segment_hits_rect(p, q, r) for r in self.rects[j])
+            count += self._hits(
+                s, (j for j in near if j not in (s, s + 1) and j not in moved)
+            )
+        return count
+
+    def _hits(self, k: int, events: Iterable[int]) -> int:
+        """Boxes of `events` that line k passes through."""
+        left, top, right, bottom = self._extent(k)
+        a, b = self._ref(k), self._ref(k + 1)
+        count = 0
+        for j in events:
+            e = self.ebox[j]
+            if e.right < left or right < e.left or e.bottom < top or bottom < e.top:
+                continue
+            count += sum(segment_hits_rect(a, b, r) for r in self.rects[j])
         return count
 
     def violations(self) -> int:
@@ -252,6 +287,7 @@ class Annealer:
             self.choice[i], self.ys[i] = c, y
             self.rects[i] = self._rects(i, c, y)
             self.ebox[i] = bounding([], self.rects[i])
+        self._refile(moved)
         new_h = self._new_height(h, old, moved)
         delta = self._local(moved) - before
         delta += self._page_energy(new_h) - self._page_energy(h)
@@ -259,7 +295,19 @@ class Annealer:
             return new_h
         for i, (c, y, rects, ebox) in old.items():
             self.choice[i], self.ys[i], self.rects[i], self.ebox[i] = c, y, rects, ebox
+        self._refile(moved)
         return h
+
+    def _file(self, i: int) -> None:
+        """File event i, and the line from it, in the band indexes."""
+        self.event_index.put(i, self.ebox[i].top, self.ebox[i].bottom)
+        if i < self.n - 1:
+            y0, y1 = self.ys[i], self.ys[i + 1]
+            self.line_index.put(i, min(y0, y1), max(y0, y1))
+
+    def _refile(self, moved: set[int]) -> None:
+        for i in moved | {i - 1 for i in moved if i > 0}:
+            self._file(i)
 
     def _new_height(
         self,

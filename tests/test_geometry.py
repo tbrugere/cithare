@@ -3,6 +3,7 @@ import math
 import pytest
 
 from cithare.layout.geometry import (
+    BandIndex,
     Pt,
     Rect,
     corners,
@@ -111,3 +112,16 @@ def test_strip_yrange() -> None:
     assert strip_yrange((0.0, 0.0), (10.0, 10.0), 2.0, 4.0) == pytest.approx((2.0, 4.0))
     assert strip_yrange((0.0, 0.0), (2.0, 10.0), 2.0, 4.0) is None
     assert strip_yrange((3.0, 1.0), (3.0, 5.0), 2.0, 4.0) == (1.0, 5.0)
+
+
+def test_band_index() -> None:
+    index = BandIndex(10.0)
+    index.put(1, 0.0, 5.0)
+    index.put(2, 15.0, 35.0)
+    index.put(3, -12.0, -11.0)
+    assert index.near(4.0, 6.0) == {1}
+    assert index.near(21.0, 22.0) == {2}
+    assert index.near(-20.0, 100.0) == {1, 2, 3}
+    index.put(1, 50.0, 51.0)  # moved
+    assert index.near(0.0, 9.0) == set()
+    assert index.near(55.0, 56.0) == {1}
