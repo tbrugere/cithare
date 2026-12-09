@@ -39,7 +39,13 @@ import time
 from dataclasses import dataclass, field
 
 from cithare.glyphs.symbols import Symbol, bbox
-from cithare.layout.geometry import Pt, Rect, segment_hits_rect, segments_cross
+from cithare.layout.geometry import (
+    Pt,
+    Rect,
+    bounding,
+    segment_hits_rect,
+    segments_cross,
+)
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import ChordLabel, Layout, Placed
 from cithare.layout.text import Font, ink_box
@@ -154,11 +160,15 @@ class _Compactor:
         return jump
 
     def _overlap_jump(self, i: int, rects: tuple[Rect, ...]) -> float:
+        top = min(r.top for r in rects)
+        bottom = max(r.bottom for r in rects)
         jump = 0.0
         for j, others in enumerate(self.rects):
             if j == i:
                 continue
             for other in others:
+                if other.bottom < top or other.top > bottom:
+                    continue
                 for r in rects:
                     if r.overlaps(other):
                         jump = max(jump, other.bottom - r.top)
@@ -171,26 +181,53 @@ class _Compactor:
             own.append((i - 1, self._ref(i - 1), ref))
         if i < n - 1:
             own.append((i + 1, ref, self._ref(i + 1)))
-        for k in range(n - 1):
-            if k in (i - 1, i):
-                continue  # the two segments that move
-            a, b = self._ref(k), self._ref(k + 1)
-            # Fixed segment against the moving event's boxes.
-            if any(segment_hits_rect(a, b, r) for r in rects):
-                return False
-            # Moving segments against fixed segments.
-            if any(segments_cross(p, q, a, b) for _, p, q in own):
-                return False
         if len(own) == 2:
             (_, a, b), (_, c, d) = own
             if segments_cross(a, b, c, d):
                 return False
-        # Moving segments against fixed boxes, but their own far end's.
-        for end, p, q in own:
-            for j, others in enumerate(self.rects):
-                if j in (i, end):
+        # Everything that moves fits in this box: a fixed segment or box
+        # outside it cannot be hit (cheap rejection of most of the page).
+        moving = bounding([ref, *(p for _, a, b in own for p in (a, b))], rects)
+        return self._segments_clear(i, rects, own, moving) and self._boxes_clear(
+            i, own, moving
+        )
+
+    def _segments_clear(
+        self,
+        i: int,
+        rects: tuple[Rect, ...],
+        own: list[tuple[int, Pt, Pt]],
+        moving: Rect,
+    ) -> bool:
+        """Fixed segments against the moving boxes and segments."""
+        xs, ys = self.xs, self.ys
+        for k in range(len(xs) - 1):
+            if k in (i - 1, i):
+                continue  # the two segments that move
+            x0, x1, y0, y1 = xs[k], xs[k + 1], ys[k], ys[k + 1]
+            if (
+                max(y0, y1) < moving.top
+                or min(y0, y1) > moving.bottom
+                or max(x0, x1) < moving.left
+                or min(x0, x1) > moving.right
+            ):
+                continue
+            a, b = (x0, y0), (x1, y1)
+            if any(segment_hits_rect(a, b, r) for r in rects):
+                return False
+            if any(segments_cross(p, q, a, b) for _, p, q in own):
+                return False
+        return True
+
+    def _boxes_clear(self, i: int, own: list[tuple[int, Pt, Pt]], moving: Rect) -> bool:
+        """Moving segments against fixed boxes, but their own far end's."""
+        for j, others in enumerate(self.rects):
+            if j == i:
+                continue
+            for r in others:
+                if moving.apart(r):
                     continue
-                if any(segment_hits_rect(p, q, r) for r in others):
+                if any(j != end and segment_hits_rect(p, q, r) for end, p, q in own):
                     return False
         return True
 

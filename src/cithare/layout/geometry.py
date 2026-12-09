@@ -30,6 +30,16 @@ class Rect:
             self.bottom + margin,
         )
 
+    def apart(self, other: "Rect") -> bool:
+        """True if the boxes, edges included, do not meet: a cheap test
+        before the exact ones."""
+        return (
+            self.right < other.left
+            or other.right < self.left
+            or self.bottom < other.top
+            or other.bottom < self.top
+        )
+
     def overlaps(self, other: "Rect") -> bool:
         """True if the interiors intersect (touching edges do not count)."""
         return (
@@ -38,6 +48,16 @@ class Rect:
             and self.top < other.bottom - EPS
             and other.top < self.bottom - EPS
         )
+
+
+def bounding(points: list[Pt], rects: tuple[Rect, ...] = ()) -> Rect:
+    """Smallest box holding the points and boxes."""
+    return Rect(
+        min([*(p[0] for p in points), *(r.left for r in rects)]),
+        min([*(p[1] for p in points), *(r.top for r in rects)]),
+        max([*(p[0] for p in points), *(r.right for r in rects)]),
+        max([*(p[1] for p in points), *(r.bottom for r in rects)]),
+    )
 
 
 def _orient(a: Pt, b: Pt, c: Pt) -> float:
