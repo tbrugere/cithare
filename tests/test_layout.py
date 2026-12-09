@@ -8,7 +8,16 @@ import pytest
 from cithare import main
 from cithare.glyphs.symbols import bbox
 from cithare.input.reader import read_score
-from cithare.layout.compact import LayoutError, Style, _block_ends, lay_out
+from cithare.layout.compact import (
+    LayoutError,
+    Style,
+    _abscissae,
+    _block_ends,
+    _Compactor,
+    _labels_by_event,
+    _options,
+    lay_out,
+)
 from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Layout
@@ -150,3 +159,30 @@ def test_block_ends() -> None:
         3: [6, 5],
         5: [6],
     }
+
+
+@pytest.mark.parametrize("seed", [2, 4])
+def test_fixed_point_has_no_higher_free_place(seed: int) -> None:
+    """At the end, the forbidden intervals left no free place: a fine brute
+    force search with the exact tests finds no valid height above any
+    event (by more than the minimal move)."""
+    score = random_walk(30, seed)
+    sheet, style = Sheet(), Style(max_move=None)
+    space, pad = to_mm(style.staff_space), to_mm(style.padding)
+    labels = _labels_by_event(score)
+    xs = _abscissae(score.melody, sheet)
+    options = [
+        _options(e, labels.get(i), space, pad, style)
+        for i, e in enumerate(score.melody)
+    ]
+    c = _Compactor(sheet, style, xs, options)
+    c.start()
+    while c.sweep():
+        pass
+    step = to_mm(style.step)
+    for i in range(len(xs)):
+        y = c.ys[i] - step - 0.01
+        while y > c.top:
+            for option in options[i]:
+                assert c._conflict(i, option, y) is not None, (i, y, c.ys[i])
+            y -= 0.05

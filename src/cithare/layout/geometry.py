@@ -5,6 +5,7 @@ floats: the layout runs these tests many times, and Pint quantities
 would be too slow there (see docs/stack.md).
 """
 
+import math
 from dataclasses import dataclass
 
 EPS = 1e-9
@@ -130,3 +131,88 @@ def segment_hits_rect(a: Pt, b: Pt, r: Rect) -> bool:
         if t0 >= t1 - EPS:
             return False
     return True
+
+
+# --- Forbidden heights
+#
+# For an event moving along its string (x fixed, y free), each obstacle
+# forbids an interval of y. These functions give that interval, or None.
+
+
+def corners(r: Rect) -> list[Pt]:
+    return [(r.left, r.top), (r.right, r.top), (r.right, r.bottom), (r.left, r.bottom)]
+
+
+def _clip(points: list[Pt], x: float, keep_right: bool) -> list[Pt]:
+    """Sutherland-Hodgman: the part of a convex polygon (or segment) on
+    one side of the vertical line at x, boundary included."""
+
+    def inside(p: Pt) -> bool:
+        return p[0] >= x - EPS if keep_right else p[0] <= x + EPS
+
+    result: list[Pt] = []
+    for k, e in enumerate(points):
+        s = points[k - 1]
+        if inside(e):
+            if not inside(s):
+                result.append(_at_x(s, e, x))
+            result.append(e)
+        elif inside(s):
+            result.append(_at_x(s, e, x))
+    return result
+
+
+def _at_x(s: Pt, e: Pt, x: float) -> Pt:
+    t = (x - s[0]) / (e[0] - s[0])
+    return (x, s[1] + t * (e[1] - s[1]))
+
+
+def _slab(points: list[Pt], x0: float, x1: float) -> list[Pt]:
+    lo, hi = min(x0, x1), max(x0, x1)
+    return _clip(_clip(points, lo, keep_right=True), hi, keep_right=False)
+
+
+def strip_yrange(a: Pt, b: Pt, left: float, right: float) -> tuple[float, float] | None:
+    """Range of y of segment a-b strictly between x = left and x = right."""
+    if max(a[0], b[0]) <= left + EPS or min(a[0], b[0]) >= right - EPS:
+        return None
+    clipped = _slab([a, b], left, right)
+    ys = [p[1] for p in clipped]
+    return min(ys), max(ys)
+
+
+def shadow(p: Pt, x: float, obstacle: list[Pt]) -> tuple[float, float] | None:
+    """Heights y for which segment p-(x, y) meets the convex `obstacle`
+    (its vertices; two for a segment): its shadow seen from p, on the
+    vertical line at x. Boundaries count as meeting."""
+    if abs(x - p[0]) < EPS:
+        return _vertical_shadow(p, obstacle)
+    region = _slab(obstacle, p[0], x)
+    if not region:
+        return None
+    lo, hi = math.inf, -math.inf
+    for zx, zy in region:
+        if abs(zx - p[0]) < EPS:  # next to p: unbounded shadow
+            if zy < p[1] - EPS:
+                lo = -math.inf
+            elif zy > p[1] + EPS:
+                hi = math.inf
+            else:
+                return -math.inf, math.inf
+            continue
+        y = p[1] + (zy - p[1]) * (x - p[0]) / (zx - p[0])
+        lo, hi = min(lo, y), max(hi, y)
+    return lo, hi
+
+
+def _vertical_shadow(p: Pt, obstacle: list[Pt]) -> tuple[float, float] | None:
+    """`shadow` when the segment is vertical: what the line at p holds."""
+    ys = [q[1] for q in _slab(obstacle, p[0], p[0])]
+    if not ys:
+        return None
+    a, b = min(ys), max(ys)
+    if b < p[1] - EPS:
+        return -math.inf, b
+    if a > p[1] + EPS:
+        return a, math.inf
+    return -math.inf, math.inf

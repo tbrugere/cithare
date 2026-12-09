@@ -43,11 +43,15 @@ from fractions import Fraction
 
 from cithare.glyphs.symbols import Symbol, bbox
 from cithare.layout.geometry import (
+    EPS,
     Pt,
     Rect,
     bounding,
+    corners,
     segment_hits_rect,
     segments_cross,
+    shadow,
+    strip_yrange,
 )
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import ChordLabel, Layout, Placed
@@ -58,6 +62,13 @@ from cithare.music.score import Chord, Event, Free, Note, OnString, Score
 log = logging.getLogger(__name__)
 
 MOVE_EPS = 1e-6
+MARGIN = 1e-5
+"""Kept between an event and the end of an interval it was pushed to."""
+MAX_RETRIES = 50
+"""Rejections by the exact tests before giving up on an event."""
+
+type _Interval = tuple[float, float, tuple[int, ...]]
+"""Forbidden heights [a, b], and the events whose objects forbid them."""
 
 
 class LayoutError(ValueError):
@@ -78,7 +89,7 @@ class Style:
     footer: Length = Q_(10.0, mm)
     """Kept free at the bottom of the page, for the string names."""
     step: Length = Q_(0.25, mm)
-    """Resolution of the search."""
+    """Smallest move worth making (and resolution of block moves)."""
     max_move: Length | None = Q_(4.4, mm)
     """How far an event may move up in one sweep (2 staff spaces), so that
     no note shoots up at once; later sweeps can move it further if that
@@ -87,6 +98,11 @@ class Style:
     max_rise: Length | None = None
     """Hard limit on rising above the previous event, in every sweep; None
     for no limit."""
+    approach_drop: Length = Q_(2.2, mm)
+    """During the first sweeps, which bring the events up from the stacked
+    start, how far below the previous event each event stays (1 staff
+    space): a tight descending staircase leaves the later sweeps more room
+    than letting notes rise at once (docs/layout.md)."""
     block_rise: Length = Q_(4.4, mm)
     """How far above the previous event a moved block may bring its first
     event (2 staff spaces); bounds the search."""
@@ -300,22 +316,138 @@ class _Compactor:
         self._blocked_by = [None] * len(self.xs)
 
     def _raise(self, i: int) -> bool:
+        """Move event i to the highest height no obstacle forbids, over all
+        its options (earlier options win ties)."""
         current = self.ys[i]
-        y = self.top
-        if self.max_move is not None:
-            y = max(y, current - self.max_move)
-        while y < current - MOVE_EPS:
-            best_jump = math.inf
+        window_top = self.top if self.max_move is None else current - self.max_move
+        if self.max_rise is not None and i > 0:
+            window_top = max(window_top, self.ys[i - 1] - self.max_rise)
+        extra: list[list[_Interval]] = [[] for _ in self.options[i]]
+        for _ in range(MAX_RETRIES):
+            best: tuple[float, int] | None = None
             for c, option in enumerate(self.options[i]):
-                jump = self._conflict(i, option, y)
-                if jump is None:
-                    self._set(i, c, y)
-                    return True
-                best_jump = min(best_jump, jump)
-            if math.isinf(best_jump):
+                y = self._highest(i, option, window_top, current, extra[c])
+                if y is not None and (best is None or y < best[0] - MOVE_EPS):
+                    best = (y, c)
+            if best is None:
                 return False
-            y += max(best_jump, self.step / 10)
+            y, c = best
+            # Safety net: the exact tests have the last word.
+            if self._conflict(i, self.options[i][c], y) is None:
+                self._set(i, c, y)
+                return True
+            extra[c].append((y - MOVE_EPS, y + self.step, ()))
         return False
+
+    def _highest(
+        self,
+        i: int,
+        option: _Option,
+        window_top: float,
+        current: float,
+        extra: list[_Interval],
+    ) -> float | None:
+        """Highest y in [window_top, current) where event i, with `option`,
+        is in no forbidden interval; None if there is none."""
+        x = self.xs[i]
+        own = [r.shifted(x, 0.0) for r in option.rects]
+        if any(r.left < 0 or r.right > self.width for r in own):
+            return None
+        lowest = window_top
+        for r in own:
+            wall = self.wall0 + self.wall_slope * r.right
+            lowest = max(lowest, self.top - r.top, wall - r.top)
+        if lowest > current - self.step:
+            return None
+        intervals = [*self._forbidden(i, own, lowest, current), *extra]
+        intervals.sort(key=lambda iv: iv[0])
+        y = lowest
+        for a, b, _ in intervals:
+            if a > y:
+                break
+            if b >= y:
+                y = b + MARGIN
+        for a, b, blockers in intervals:
+            if a < current and b > lowest:
+                self._blockers.update(blockers)
+        # A gain under one step is not worth a move: neighbours would then
+        # creep up by tiny amounts, sweep after sweep.
+        return y if y <= current - self.step else None
+
+    def _forbidden(
+        self, i: int, own: list[Rect], lowest: float, current: float
+    ) -> list[_Interval]:
+        """Heights forbidden to event i (boxes `own` at y = 0), each with
+        the events whose objects forbid it. Only objects near the search
+        window are looked at."""
+        n = len(self.xs)
+        x = self.xs[i]
+        links: list[tuple[int, Pt]] = []
+        if i > 0:
+            links.append((i - 1, self._ref(i - 1)))
+        if i < n - 1:
+            links.append((i + 1, self._ref(i + 1)))
+        region = bounding(
+            [(x, lowest), (x, current), *(p for _, p in links)],
+            tuple(r.shifted(0.0, y) for r in own for y in (lowest, current)),
+        )
+        return [
+            *self._forbidden_by_boxes(i, own, links, region),
+            *self._forbidden_by_lines(i, own, links, region),
+        ]
+
+    def _forbidden_by_boxes(
+        self, i: int, own: list[Rect], links: list[tuple[int, Pt]], region: Rect
+    ) -> list[_Interval]:
+        """Other boxes against the event's boxes and lines."""
+        x = self.xs[i]
+        result: list[_Interval] = []
+        for j, others in enumerate(self.rects):
+            if j == i:
+                continue
+            for o in others:
+                if region.apart(o):
+                    continue
+                for r in own:
+                    if r.left < o.right - EPS and o.left < r.right - EPS:
+                        result.append((o.top - r.bottom, o.bottom - r.top, (j,)))
+                for end, p in links:
+                    if j != end:
+                        span = shadow(p, x, corners(o))
+                        if span is not None:
+                            result.append((*span, (j,)))
+        return result
+
+    def _forbidden_by_lines(
+        self, i: int, own: list[Rect], links: list[tuple[int, Pt]], region: Rect
+    ) -> list[_Interval]:
+        """Other lines against the event's boxes and lines."""
+        x = self.xs[i]
+        result: list[_Interval] = []
+        xs, ys = self.xs, self.ys
+        for k in range(len(xs) - 1):
+            if k in (i - 1, i):
+                continue
+            x0, x1, y0, y1 = xs[k], xs[k + 1], ys[k], ys[k + 1]
+            if (
+                max(y0, y1) < region.top
+                or min(y0, y1) > region.bottom
+                or max(x0, x1) < region.left
+                or min(x0, x1) > region.right
+            ):
+                continue
+            a, b = (x0, y0), (x1, y1)
+            for r in own:
+                span = strip_yrange(a, b, r.left, r.right)
+                if span is not None:
+                    result.append((span[0] - r.bottom, span[1] - r.top, (k, k + 1)))
+            for end, p in links:
+                if end in (k, k + 1):
+                    continue  # shares its end: checked by the safety net
+                span = shadow(p, x, [a, b])
+                if span is not None:
+                    result.append((*span, (k, k + 1)))
+        return result
 
     def sweep(self) -> bool:
         """Raise each event. When no event moves on its own any more, try
@@ -389,8 +521,17 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
     compactor.block_ends = _block_ends(score, style.phrase)
     compactor.start()
     deadline = time.monotonic() + style.time_limit
-    for max_move in (_mm_or_none(style.max_move), None):
-        compactor.max_move = max_move
+    hard_rise = compactor.max_rise
+    approach = -to_mm(style.approach_drop)
+    phases = [
+        # Travel: from the stacked start, each event goes up as far as it
+        # can while staying below the previous one.
+        (None, approach if hard_rise is None else min(approach, hard_rise)),
+        (_mm_or_none(style.max_move), hard_rise),
+        (None, hard_rise),
+    ]
+    for max_move, max_rise in phases:
+        compactor.max_move, compactor.max_rise = max_move, max_rise
         compactor.forget_blockers()
         while time.monotonic() < deadline and compactor.sweep():
             pass

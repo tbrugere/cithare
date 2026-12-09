@@ -158,6 +158,31 @@ boîte, en mm, page utile jusqu'à 287) :
   traits de la note). Si aucun n'a bougé depuis, l'essai est sauté : chaque
   hauteur échouerait de la même façon.
 
+**Intervalles interdits.** Au lieu d'essayer les hauteurs une à une (pas de
+0,25 mm), chaque obstacle donne directement l'intervalle de hauteurs qu'il
+interdit à la note :
+
+- boîte contre boîte : recouvrement vertical ;
+- trait existant contre les boîtes de la note : plage de hauteurs du trait
+  dans la bande verticale de chaque boîte ;
+- trait de la note (depuis une voisine fixe) contre un obstacle : l'ombre
+  de l'obstacle vue depuis la voisine, projetée sur la corde de la note.
+  Pour un obstacle convexe, c'est un intervalle, atteint aux sommets.
+
+On prend la plus haute hauteur hors de leur union, puis les tests exacts
+la revérifient (filet de sécurité). Un déplacement de moins d'un pas
+(0,25 mm) est ignoré : sinon les voisines avancent de quelques centièmes à
+chaque passe, pendant des centaines de passes.
+
+**Trajet.** Le départ empile les notes (65 cm pour El Condor Pasa) et la
+limite par passe imposait plus de 100 passes pour les remonter. Une
+première phase les remonte donc d'un coup, chacune restant au moins un
+interligne sous la précédente (`Style.approach_drop`). Mesuré sur quatre
+morceaux (somme des bas) : laisser monter les notes pendant ce trajet est
+nettement moins bon (4,4 mm au-dessus : 953 mm ; 22 mm : 1 244), un
+escalier descendant serré est le meilleur (865 mm, contre 878 sans cette
+phase), et le plus rapide.
+
 **Blocs** (idée de l'utilisateur). Quand plus aucune note ne bouge seule,
 on essaie de remonter d'un seul tenant, depuis chaque début de mesure :
 tout jusqu'à la fin, sinon la phrase (`Style.phrase`, 4 mesures : les
