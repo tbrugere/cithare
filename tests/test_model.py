@@ -77,3 +77,12 @@ def test_chord_outside_melody_rejected() -> None:
     s.chords.append(ChordChange(Fraction(6), Chord(PitchClass(Step.A))))
     with pytest.raises(ValueError):
         s.validate()
+
+
+def test_parse_pitch() -> None:
+    assert Pitch.parse("C4") == Pitch(Step.C, 4)
+    assert Pitch.parse("F#3") == Pitch(Step.F, 3, alter=1)
+    assert Pitch.parse("Bb5") == Pitch(Step.B, 5, alter=-1)
+    for bad in ("H4", "C", "C#b4", "c4"):
+        with pytest.raises(ValueError):
+            Pitch.parse(bad)

@@ -9,6 +9,7 @@ requires-python = ">=3.13"
 dependencies = [
     "pint>=0.24",
     "pycairo>=1.27",
+    "pyyaml>=6.0.4",
 ]
 
 [project.scripts]
@@ -20,6 +21,7 @@ dev = [
     "pytest>=8",
     "ruff>=0.17",
     "ty>=0.0.34",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [build-system]
@@ -38,8 +40,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.flake8-bugbear]
-# Pint quantities are treated as immutable values.
-extend-immutable-calls = ["cithare.units.Q_"]
+# Pint quantities and frozen dataclasses are treated as immutable values.
+extend-immutable-calls = ["cithare.units.Q_", "cithare.model.Pitch"]
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/extract_glyphs.py" = ["N802"]  # fontTools pen API names

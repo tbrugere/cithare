@@ -1,0 +1,108 @@
+"""User configuration: the instrument model and the page, entered once.
+
+The geometry depends only on the zither model, not on the score, so it lives
+in a YAML file, by default `~/.config/cithare/config.yaml` (or under
+`$XDG_CONFIG_HOME`). Every key is optional; missing ones take the defaults of
+`Instrument` and `Page`. Lengths and angles are written with their unit,
+parsed by Pint:
+
+    instrument:
+      lowest_note: C4
+      string_spacing: 9 mm
+      wall_angle: 57 degree        # from the horizontal
+      lowest_string_length: 477 mm
+    page:
+      width: 210 mm
+      height: 297 mm
+      first_string_x: 11.5 mm
+"""
+
+import os
+from dataclasses import dataclass, field, fields, replace
+from pathlib import Path
+from typing import Any
+
+import pint
+import yaml
+
+from cithare.instrument import Instrument, Page
+from cithare.model import Pitch
+from cithare.units import ureg
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Config:
+    instrument: Instrument = field(default_factory=Instrument)
+    page: Page = field(default_factory=Page)
+
+
+def default_path() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(base) / "cithare" / "config.yaml"
+
+
+def _quantity(where: str, raw: object, like: pint.Quantity) -> pint.Quantity:
+    if not isinstance(raw, str):
+        raise ConfigError(f"{where}: expected a value with a unit, e.g. '9 mm'")
+    try:
+        q = ureg.Quantity(raw)
+    except (pint.errors.PintError, ValueError) as e:
+        raise ConfigError(f"{where}: cannot read {raw!r}: {e}") from e
+    if q.dimensionality != like.dimensionality:
+        raise ConfigError(f"{where}: {raw!r} is not in a unit like {like.units}")
+    return q
+
+
+def _section[T: (Instrument, Page)](name: str, raw: object, default: T) -> T:
+    if raw is None:
+        return default
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{name}: expected a mapping")
+    known = {f.name for f in fields(default)}
+    changes: dict[str, Any] = {}
+    for key, value in raw.items():
+        where = f"{name}.{key}"
+        if key not in known:
+            raise ConfigError(
+                f"{where}: unknown key (known: {', '.join(sorted(known))})"
+            )
+        current = getattr(default, key)
+        if isinstance(current, Pitch):
+            try:
+                changes[key] = Pitch.parse(str(value))
+            except ValueError as e:
+                raise ConfigError(f"{where}: {e}") from e
+        else:
+            changes[key] = _quantity(where, value, current)
+    return replace(default, **changes)
+
+
+def parse(text: str) -> Config:
+    raw = yaml.safe_load(text)
+    if raw is None:
+        return Config()
+    if not isinstance(raw, dict):
+        raise ConfigError("expected a mapping at the top level")
+    unknown = set(raw) - {"instrument", "page"}
+    if unknown:
+        raise ConfigError(f"unknown sections: {', '.join(sorted(map(str, unknown)))}")
+    return Config(
+        instrument=_section("instrument", raw.get("instrument"), Instrument()),
+        page=_section("page", raw.get("page"), Page()),
+    )
+
+
+def load(path: Path | None = None) -> Config:
+    """Read `path`, or the default file if it exists, or use the defaults."""
+    if path is None:
+        path = default_path()
+        if not path.exists():
+            return Config()
+    try:
+        return parse(path.read_text())
+    except ConfigError as e:
+        raise ConfigError(f"{path}: {e}") from e

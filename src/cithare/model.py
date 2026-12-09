@@ -4,9 +4,11 @@ Durations and offsets are exact fractions of a quarter note (music21's
 "quarter length"): a dotted eighth is `Fraction(3, 4)`.
 """
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from fractions import Fraction
+from typing import Self
 
 
 class Step(Enum):
@@ -43,6 +45,16 @@ class Pitch:
     step: Step
     octave: int
     alter: int = 0
+
+    @classmethod
+    def parse(cls, text: str) -> Self:
+        """Parse "C4", "F#3", "Bb5"."""
+        m = re.fullmatch(r"([A-G])(#*|b*)(-?\d+)", text.strip())
+        if m is None:
+            raise ValueError(f"not a pitch: {text!r} (expected e.g. C4, F#3, Bb5)")
+        step, accidentals, octave = m.groups()
+        alter = len(accidentals) if "#" in accidentals else -len(accidentals)
+        return cls(Step[step], int(octave), alter)
 
     @property
     def midi(self) -> int:
