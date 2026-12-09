@@ -11,6 +11,7 @@ from pathlib import Path
 
 from music21 import chord, converter, harmony, note, pitch, stream
 
+from cithare.input.measures import MeasureRange
 from cithare.music.durations import split_duration
 from cithare.music.score import (
     Chord,
@@ -39,9 +40,18 @@ class InputError(ValueError):
     pass
 
 
-def read_score(path: Path, part: int = 0) -> Score:
+type _Window = tuple[Fraction, Fraction]
+"""Start and end of the measures to read, in quarter notes from the start
+of the part."""
+
+
+def read_score(
+    path: Path, part: int = 0, measures: MeasureRange | None = None
+) -> Score:
     """Read the melody and chord symbols of part number `part` (from 0,
-    counting only parts with notes)."""
+    counting only parts with notes), in `measures` only if given: offsets
+    then start from the first selected measure. The written measures are
+    read, repeats are not expanded."""
     try:
         parsed = converter.parse(str(path))
     except Exception as e:  # music21 raises many unrelated exception types
@@ -53,12 +63,16 @@ def read_score(path: Path, part: int = 0) -> Score:
         log.warning("%s: %d parts, using part %d", path, len(parts), part)
     chosen = parts[part]
     try:
-        melody = _melody(chosen)
+        window = None if measures is None else _window(chosen, measures)
+        melody = _melody(chosen, window)
     except InputError as e:
         raise InputError(f"{path}: {e}") from e
     end = sum((e.duration for e in melody), Fraction(0))
     score = Score(
-        _title(parsed, path), melody, _chords(chosen, end), _bars(chosen, end)
+        _title(parsed, path),
+        melody,
+        _chords(chosen, end, window),
+        _bars(chosen, end, window),
     )
     score.validate()
     return score
@@ -92,16 +106,49 @@ def _where(element: note.GeneralNote | harmony.ChordSymbol) -> str:
     return f"measure {measure}" if measure is not None else "unknown measure"
 
 
+def _window(part: stream.Stream, measures: MeasureRange) -> _Window:
+    all_measures = list(part.recurse().getElementsByClass(stream.Measure))
+    if not all_measures:
+        raise InputError("no measures in the score, cannot select some")
+    # music21 numbers the first measure of an ABC file 0 even when it is
+    # complete; count it as 1, as people do, and keep 0 for pickups.
+    first = all_measures[0]
+    shift = int(
+        first.number == 0 and first.quarterLength == first.barDuration.quarterLength
+    )
+    found = [
+        (
+            m.number + shift,
+            Fraction(m.getOffsetInHierarchy(part)),
+            Fraction(m.quarterLength),
+        )
+        for m in all_measures
+    ]
+    chosen = [(o, o + length) for n, o, length in found if n in measures]
+    if not chosen:
+        numbers = [n for n, _, _ in found]
+        raise InputError(
+            f"no measure {measures} (the score has measures "
+            f"{min(numbers)} to {max(numbers)})"
+        )
+    return min(o for o, _ in chosen), max(e for _, e in chosen)
+
+
 def _timed[T: note.GeneralNote](
-    part: stream.Stream, cls: type[T]
+    part: stream.Stream, cls: type[T], window: _Window | None = None
 ) -> list[tuple[Fraction, T]]:
     """Elements of class `cls` with their offsets from the start of `part`,
     sorted. Unlike flatten(), this keeps elements in their measures, so
-    messages can name the measure."""
+    messages can name the measure.
+
+    With a `window`, only elements starting in it, offsets from its start."""
     found = [
         (Fraction(e.getOffsetInHierarchy(part)), e)
         for e in part.recurse().getElementsByClass(cls)
     ]
+    if window is not None:
+        start, end = window
+        found = [(o - start, e) for o, e in found if start <= o < end]
     return sorted(found, key=lambda pair: pair[0])
 
 
@@ -115,19 +162,22 @@ def _pieces(duration: Fraction, element: note.GeneralNote) -> list[Fraction]:
         ) from e
 
 
-def _bars(part: stream.Stream, end: Fraction) -> list[Fraction]:
+def _bars(part: stream.Stream, end: Fraction, window: _Window | None) -> list[Fraction]:
     """Start of each measure (once, even across voices), before the end."""
     starts = {
         Fraction(m.getOffsetInHierarchy(part))
         for m in part.recurse().getElementsByClass(stream.Measure)
     }
+    if window is not None:
+        start, stop = window
+        starts = {o - start for o in starts if start <= o < stop}
     return sorted(o for o in starts if o < end)
 
 
-def _melody(part: stream.Stream) -> list[Event]:
+def _melody(part: stream.Stream, window: _Window | None) -> list[Event]:
     melody: list[Event] = []
     time = Fraction(0)
-    for offset, element in _timed(part, note.GeneralNote):
+    for offset, element in _timed(part, note.GeneralNote, window):
         if isinstance(element, harmony.ChordSymbol):
             continue
         duration = Fraction(element.quarterLength)
@@ -148,8 +198,14 @@ def _melody(part: stream.Stream) -> list[Event]:
                 log.warning("%s: %s ignored", _where(element), type(element).__name__)
                 continue
         time = offset + duration
-    if not melody:
+    if not any(isinstance(e, Note) for e in melody):
         raise InputError("no notes found")
+    match melody[-1]:
+        case Note(tied_to_next=True) as last:
+            # Tied past the end, into a measure that was not selected.
+            melody[-1] = Note(last.duration, last.pitch)
+        case _:
+            pass
     return melody
 
 
@@ -191,9 +247,18 @@ def _chord(symbol: harmony.ChordSymbol) -> Chord | None:
     return Chord(_pitch_class(root), kind)
 
 
-def _chords(part: stream.Stream, end: Fraction) -> list[ChordChange]:
+def _chords(
+    part: stream.Stream, end: Fraction, window: _Window | None
+) -> list[ChordChange]:
+    """Chord changes before `end`. With a `window`, the chord in effect at
+    its start, if set before, is carried to its start."""
+    timed = _timed(part, harmony.ChordSymbol)
+    if window is not None:
+        start, stop = window
+        before = [(Fraction(0), s) for o, s in timed if o < start][-1:]
+        timed = before + [(o - start, s) for o, s in timed if start <= o < stop]
     changes: list[ChordChange] = []
-    for offset, symbol in _timed(part, harmony.ChordSymbol):
+    for offset, symbol in timed:
         new = _chord(symbol)
         if new is None:
             continue

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from cithare.input.measures import MeasureRange
 from cithare.input.reader import InputError, read_score
 from cithare.music.score import (
     Chord,
@@ -132,3 +133,77 @@ def test_voice_declared_in_header_and_body() -> None:
         "G4",
     ]
     assert chord_summary(s) == [(0, "G"), (3, "D"), (6, "G")]
+
+
+VERSES = DATA / "verses.abc"
+
+
+def test_measure_range_parse() -> None:
+    assert MeasureRange.parse("3-5") == MeasureRange(3, 5)
+    assert MeasureRange.parse("3-") == MeasureRange(3, None)
+    assert MeasureRange.parse("-5") == MeasureRange(None, 5)
+    assert MeasureRange.parse("4") == MeasureRange(4, 4)
+    assert MeasureRange.parse("0-0") == MeasureRange(0, 0)
+    for bad in ["5-3", "-", "", "a-b", "1-2-3", "-1-"]:
+        with pytest.raises(ValueError):
+            MeasureRange.parse(bad)
+    assert 0 in MeasureRange(None, 2) and 9 in MeasureRange(3, None)
+    assert 2 not in MeasureRange(3, 5)
+
+
+def test_measures_slice_melody_chords_and_bars() -> None:
+    s = read_score(VERSES, measures=MeasureRange(2, 3))
+    assert s.title == "Couplets"
+    q = Fraction(1)
+    assert melody_summary(s) == [
+        ("D5", 2 * q, False),
+        ("C5", q, False),
+        ("B4", 2 * q, False),
+        ("D5", q, False),  # tied into measure 4, not selected: tie dropped
+    ]
+    # C was set in measure 1 and holds in measure 2.
+    assert chord_summary(s) == [(0, "C"), (3, "G")]
+    assert s.bars == [0, 3]
+
+
+def test_measures_open_ranges() -> None:
+    start = read_score(VERSES, measures=MeasureRange(None, 1))  # with the pickup
+    assert [n.pitch.name_with_octave for n in start.notes()] == ["G4", "C5", "E5"]
+    assert start.bars == [0, 1]
+    assert chord_summary(start) == [(1, "C")]
+    end = read_score(VERSES, measures=MeasureRange(7, None))
+    assert end.duration == 5
+    assert end.bars == [0, 3]
+    assert chord_summary(end) == [(0, "G"), (3, "C")]
+
+
+def test_measures_start_on_a_tied_note() -> None:
+    s = read_score(VERSES, measures=MeasureRange(4, 4))
+    assert melody_summary(s)[0] == ("D5", Fraction(2), False)
+    assert chord_summary(s) == [(0, "G")]
+
+
+def test_measures_inside_a_repeat_are_read_once() -> None:
+    s = read_score(VERSES, measures=MeasureRange(5, 6))
+    assert s.duration == 6
+    assert chord_summary(s) == [(0, "C"), (3, "F")]
+
+
+def test_measures_out_of_range() -> None:
+    with pytest.raises(InputError, match=r"no measure 20-30.*0 to 8"):
+        read_score(VERSES, measures=MeasureRange(20, 30))
+
+
+def test_measures_with_rests_only(tmp_path: Path) -> None:
+    f = tmp_path / "rests.abc"
+    f.write_text("X:1\nT:r\nM:2/4\nL:1/4\nK:C\nC D | z2 | E F |]\n")
+    with pytest.raises(InputError, match="no notes"):
+        read_score(f, measures=MeasureRange(2, 2))
+
+
+def test_abc_measures_count_from_1_without_pickup() -> None:
+    # music21 numbers the first ABC measure 0 even when it is complete.
+    s = read_score(DATA / "tune.abc", measures=MeasureRange(1, 1))
+    assert [n.pitch.name_with_octave for n in s.notes()] == ["C4", "E4", "G4"]
+    xml = read_score(DATA / "tune.musicxml", measures=MeasureRange(1, 1))
+    assert xml.duration == 4
