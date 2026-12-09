@@ -1,0 +1,92 @@
+# Cithare — Mise en page de la mélodie
+
+Statut : décisions initiales prises le 2026-12-09 (voir « Décisions »). La notation elle-même est décrite
+dans `exploratory_research/notation-cithare.md`.
+
+## Le problème
+
+La position **horizontale** de chaque note est imposée : c'est celle de sa
+corde. Le seul degré de liberté, c'est la position **verticale** `y` de
+chaque note. Il faut choisir ces `y` de façon à obtenir la partition la
+**plus compacte possible** (idéalement une seule page), sans perdre en
+lisibilité.
+
+Les partitions faites à la main montrent que `y` **n'a pas à croître de façon
+régulière**. Une note peut remonter au-dessus de la précédente pour occuper
+un espace libre, tant que rien ne se chevauche (précision de l'utilisateur).
+
+## Contraintes dures
+
+1. **Notes** : les boîtes englobantes de deux notes ne se chevauchent pas. La
+   boîte comprend la tête, la hampe, les crochets, le point et le libellé
+   d'accord éventuel.
+2. **Segments** : le segment qui relie deux notes consécutives ne coupe aucun
+   autre segment, sauf aux extrémités qu'ils partagent. Les flèches de saut
+   rouges (reprises, coda, « pour finir ») ne sont **pas** concernées : elles
+   peuvent croiser la mélodie.
+3. **Segments contre notes** : un segment ne traverse aucune boîte de note,
+   sauf celles de ses deux extrémités.
+4. **Zone utile** : chaque note reste entre l'en-tête et le bandeau, et à
+   gauche de la ligne de découpe. Celle-ci est réglable en angle et en
+   position.
+5. **Notes répétées** : deux notes consécutives sur la même corde
+   s'empilent verticalement et sont reliées par un trait vertical.
+6. **Éléments portés par un segment** : il doit rester assez de longueur pour
+   les barres de mesure, les changements de mesure (2/4) et les indications
+   de reprise.
+
+## Critères souples (à pondérer)
+
+- **Hauteur totale minimale** : c'est l'objectif principal.
+- **Lecture fluide** : limiter les remontées et la pente des segments.
+  **Non implémenté pour l'instant** : on ne l'ajoutera que si les rendus
+  le demandent.
+- **Espacement régulier** entre « lignes » successives du zigzag, quand cela
+  ne coûte rien.
+- **Libellés d'accords** placés à gauche ou à droite de la note selon la
+  place disponible. C'est un deuxième degré de liberté discret par accord.
+
+## Pistes d'algorithme
+
+Les partitions sont petites : quelques centaines de notes au plus. On peut
+donc se permettre des tests de collision géométriques en O(n²) sans index
+spatial.
+
+1. **Glouton « remonter au maximum »** : on place les notes dans l'ordre.
+   Chaque note prend le `y` le plus haut (dans une fenêtre bornée par la note
+   précédente moins la remontée maximale) qui respecte toutes les contraintes
+   avec ce qui est déjà placé.
+   - Avantages : simple, rapide, déterministe.
+   - Risque : il se bloque dans des configurations où une note placée trop
+     haut gêne la suite.
+2. **Glouton avec anticipation (beam search)** : on discrétise `y`, par
+   exemple en demi-millimètres. On garde les k meilleurs placements partiels
+   selon la hauteur atteinte et une pénalité de lisibilité, et on avance note
+   par note. C'est un bon compromis.
+3. **Optimisation globale** : programmation linéaire en nombres entiers avec
+   `y` discrétisés, ou recherche locale (recuit simulé) à partir de la
+   solution gloutonne. On ne la sort que si les deux premières pistes ne
+   suffisent pas.
+
+Pour évaluer la compacité, on comparera la hauteur obtenue sur quelques
+morceaux de référence, ressaisis à partir des exemples. Ces exemples ne sont
+jamais committés.
+
+## Décisions (2026-12-09)
+
+1. **Algorithme** : glouton « remonter au maximum » (piste 1). On ne passe
+   aux pistes 2 ou 3 que si la compacité ne suffit pas.
+2. **Pente et remontée** : pas de limite pour l'instant. La fenêtre de
+   recherche du glouton n'est bornée que par la zone utile. On ajoutera une
+   limite si les rendus deviennent illisibles.
+3. **Flèches de saut** : elles peuvent croiser la mélodie et sont exclues des
+   tests de collision.
+4. **Une seule page** : on suppose que le morceau tient sur une page. Changer
+   de page n'est pas réaliste avec ce format, puisque la feuille est posée
+   sous les cordes.
+   - Si un morceau déborde, on écrit plus petit : on réduit la taille des
+     notes, des libellés et des espacements verticaux minimaux.
+   - L'écart entre cordes, lui, est fixé par l'instrument et ne change
+     jamais.
+   - Ce repli n'est pas implémenté pour l'instant. Un débordement est
+     signalé comme une erreur.

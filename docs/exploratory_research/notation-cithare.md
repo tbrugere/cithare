@@ -1,0 +1,222 @@
+# Notation des partitions pour cithare à accords
+
+Date : 2026-12-09
+
+Description du format, tirée des partitions d'exemple du dossier `exemples/`.
+Ce dossier contient des œuvres sous droits : il est dans `.gitignore` et ne doit
+jamais être committé. Ce document décrit le format sans en reproduire le contenu.
+
+## Principe
+
+La cithare à accords se joue à deux mains :
+
+- une main joue les **accords** : des groupes de cordes préaccordés, joués d'un
+  balayage ;
+- l'autre main joue la **mélodie**, corde par corde.
+
+La partition est une feuille glissée **sous les cordes**. Elle n'utilise pas de
+portée : la **position horizontale** d'une note est celle de la corde à pincer,
+juste au-dessus. Lire la partition revient à suivre un chemin qui relie les
+notes dans l'ordre.
+
+## Anatomie d'une page (A4 portrait)
+
+### Cordes de mélodie
+
+- Des **lignes verticales grises**, une par corde, régulièrement espacées.
+  Les exemples en montrent environ 24, une par demi-ton (échelle chromatique).
+- Un **bandeau en bas de page** donne le nom de chaque corde, en français
+  (Do, Do#, Ré…) et en anglais (C, C#, D…).
+  - Les dièses ont une case grise, les naturelles une case blanche, comme sur
+    un clavier.
+  - Le Si est noté « H B », à l'allemande et à l'anglaise.
+- **La note la plus basse varie** selon la partition (Do, Ré ou Ré#).
+  Hypothèse : la feuille est décalée pour que la tonalité tienne sur
+  l'instrument.
+- **Trait vertical épais à gauche** : il repère la **corde la plus à gauche
+  de la partition**. C'est en général le Do, mais certains exemples
+  commencent à Ré ou Ré#. Ce n'est pas le repère pour caler la feuille.
+  - Quand la partition commence plus haut que Do, la ligne de découpe doit
+    être déplacée d'autant. Sinon, une fois la feuille calée, les notes ne
+    tomberaient plus sous les bonnes cordes (confirmé par l'utilisateur).
+- **Grande lettre rouge à gauche** (« D », « E ») : contrairement aux autres
+  lettres rouges, qui sont des accords, celle-ci **nomme la corde du trait
+  épais**. Il n'y a pas de lettre quand le trait est sur Do, qui semble donc
+  implicite.
+
+#### Relevé du trait épais
+
+Les positions sont lues à l'œil sur les PDF, à une corde près.
+
+| Partition | Tonalité | Trait épais sur | Grande lettre | Première note | Note la plus grave |
+|---|---|---|---|---|---|
+| Scarborough Fair | Am | Do | aucune | La | Sol |
+| Yesterday | G | Do | aucune | Sol | Mi |
+| Moon River | C/F | Do | aucune | Sol | Do |
+| The Sound of Silence | Em | Do | aucune | Mi | Ré |
+| Le Château dans le ciel | Am | Do | aucune | Sol | Ré |
+| La vie en rose | G | Ré | D | Sol | Sol |
+| La Tendresse | Am | Mi | E | Fa | La |
+| El Condor Pasa | Am | Mi | E | Mi | Mi |
+
+Ce que montre ce relevé :
+
+- Le trait ne correspond ni à la tonique, ni à la première note (sauf une
+  fois), ni à la note la plus grave.
+- La seule régularité : la grande lettre est le nom de la corde du trait.
+
+**Hypothèse retenue** (validée par l'utilisateur) : le trait et sa lettre
+indiquent **sur quelle corde de l'instrument tombe ce trait**. C'est un repère
+de contrôle, en complément de la découpe. Les décalages vers Ré ou Mi
+viendraient d'une adaptation à un autre instrument ou d'une transposition.
+
+**Règle déduite** (proposée par l'utilisateur) : le trait épais est sur la
+**corde la plus à gauche qui n'est pas altérée**. Elle correspond aux huit
+exemples :
+
+- bandeau qui commence à Do : trait sur Do, la première corde ;
+- bandeau qui commence à Ré : trait sur Ré, la première corde ;
+- bandeau qui commence à Ré# (La Tendresse, El Condor Pasa) : trait sur Mi,
+  la deuxième corde, parce que Ré# est altérée.
+
+**Rendu dans Cithare** : on trace le trait épais sur la première corde non
+altérée de la partition. Quand ce n'est pas Do, on ajoute une grande lettre
+qui donne son nom en notation anglaise.
+
+### Ligne de découpe et calage sur l'instrument
+
+En haut à droite, **plusieurs lignes diagonales en pointillés** de styles
+différents indiquent **où découper la feuille** (confirmé par l'utilisateur).
+Une fois découpée, la feuille épouse le bord en biais de la cithare (les
+cordes aiguës sont plus courtes) et **se cale toute seule**. C'est le vrai
+repère d'alignement.
+
+- Il y a plusieurs lignes parce que chacune correspond à un modèle de cithare
+  différent (hypothèse de l'utilisateur, plausible).
+- Aucune note n'est placée à droite de ces lignes : elles imposent aussi une
+  **contrainte de mise en page**.
+- **Décision** : dans Cithare, la ligne de découpe est **réglable en angle et
+  en position**. Les valeurs seront mesurées sur les instruments réels.
+
+### En-tête
+
+- Titre, compositeur ou origine (« Air traditionnel anglais »).
+- Numéro de catalogue en grand, en haut à droite (106, 152, 220…).
+- Mesure (3/4, 4/4, parfois 3|4), tempo éventuel (♩ = 60), tonalité
+  (« en G », « en Am », « en LA mineur »).
+- Une illustration décorative, sans rôle musical.
+
+### Pied de page
+
+Signature de l'adaptateur, date d'adaptation (mm/aaaa), et un avertissement
+récurrent : « Les accords notés peuvent être joués selon la technique et la
+sensibilité personnelle de l'interprète. »
+
+## La mélodie
+
+- **Sens de lecture** : de haut en bas dans tous les exemples. L'utilisateur
+  parle de « bas en haut -ish » : ce n'est pas important, puisque les notes
+  sont reliées dans l'ordre.
+- **Une note** est une tête de note classique, avec hampe et éventuels
+  crochets, posée sur la ligne de sa corde.
+- **Les durées** utilisent les figures habituelles : ronde, blanche, noire,
+  croche, valeurs pointées. On trouve aussi des **silences** (soupir,
+  demi-soupir).
+- **Les notes consécutives** sont reliées par un **segment fin**. Le chemin
+  zigzague de gauche à droite et, globalement, descend. Une note peut
+  toutefois **remonter** par rapport à la précédente pour gagner de la place,
+  tant que rien ne se chevauche (ni les notes, ni les segments). Voir
+  `../layout.md`.
+- **Les notes répétées** sur la même corde s'empilent verticalement et sont
+  reliées par un trait vertical.
+- **Les barres de mesure** sont de petits traits courts qui coupent le
+  segment de liaison.
+- **L'espacement vertical** n'est pas proportionnel au temps. Il sert
+  seulement à la lisibilité.
+- **Parenthèses** devant certaines notes ou paires de notes : sens à
+  confirmer (note optionnelle, ou notes jouées ensemble ?).
+- **Liaison ou tilde** (`~`) sur certaines notes empilées : sens à confirmer.
+
+## Les accords
+
+- Ils sont écrits **en rouge**, en notation anglaise (C, D, G, Am, Em, Dm, F,
+  E, A…), **à côté de la note** où l'accord change.
+- Les **mineurs** s'écrivent avec un suffixe « m » (parfois « em » en
+  minuscule).
+- Il y a parfois une alternative : « Am (ou E) », « F (ou Am) ».
+- Un **encadré rouge** sous l'en-tête rappelle comment obtenir chaque mineur
+  utilisé :
+  - « Am : C# devient C »
+  - « Em : G# devient G »
+  - « Dm : F# devient F »
+
+### Modèle d'instrument
+
+Ces informations viennent du document explicatif des exemples.
+
+- La cithare « 6/4 » a 6 groupes d'accords majeurs préaccordés, numérotés de 6
+  à 1, avec leur basse. La photo montre des groupes nommés E-B-G#-E,
+  A-E-C#-A, D-A-F#-D, F-C-A-F, G-D-B-G, C-G-E-C.
+- On joue un accord mineur en **baissant d'un demi-ton** une corde de l'accord
+  majeur (la tierce). Il faut donc réaccorder, ou utiliser des « modulateurs »
+  (leviers), devenus rares.
+- La cithare « 6/7 » a les cordes concernées en double, ce qui permet un
+  accord « hybride ».
+- Les diagrammes fonctionnent aussi sur un **psaltérion**.
+- Une partition indique parfois le numéro du groupe à côté de l'accord :
+  « Accord A (5) = La mineur ».
+
+## Structure et navigation
+
+Ces éléments sont dessinés en rouge, sauf mention contraire :
+
+- **Reprises** : barres de reprise (𝄆 𝄇), ou double trait rouge avec deux
+  points sous la note de fin de reprise.
+- **Coda** : symbole ⊕, avec « pour finir aller à ⊕ » et « la 2è x aller
+  à ⊕ ».
+- **Sauts** : flèches en pointillés rouges, avec des indications comme « la 2è
+  x », « pour finir », « Aller au début ».
+- **Intro** : notes et liaisons entièrement en rouge, avec l'étiquette
+  « Intro ».
+- **Notes de remplacement** : par exemple, deux blanches reliées par un « + »
+  avec l'indication « (en remplacement de l'accord) ».
+- **Changements de mesure** en cours de morceau (2/4 ↔ 4/4), écrits sur le
+  segment.
+- **Indications d'expression** : « ralentir », « decrescendo ».
+
+## Conséquences pour le logiciel
+
+1. **Modèle de données minimal** : une suite d'événements (note avec hauteur,
+   durée, et éventuel accord attaché ; silence ; barre de mesure ; marqueur
+   de reprise, de coda ou de saut), plus des métadonnées (titre, compositeur,
+   mesure, tempo, tonalité, numéro).
+2. **Géométrie fixée par l'instrument** : ces valeurs forment un profil
+   d'instrument, réglable et mesuré sur la vraie cithare. Elles doivent être
+   justes au millimètre, ce qui impose une impression à l'échelle 100 %.
+   - l'**écart entre deux cordes** (paramètre, décision de l'utilisateur) ;
+   - la note de la corde la plus grave de l'instrument (Do) ;
+   - la ligne de découpe, définie par un **angle** et une **position**
+     (par exemple un point d'ancrage sur le bord de la feuille).
+
+   S'y ajoute un réglage propre à chaque partition : la **corde la plus à
+   gauche** (Do, Ré, Ré#…), qui reçoit le trait épais.
+
+   Le calage repose sur la ligne de découpe. Les cordes doivent donc être
+   placées par rapport à elle, et non par rapport au bord gauche de la
+   feuille. Si la partition commence n cordes plus haut que la corde la plus
+   grave, il faut décaler la découpe de n × écart vers la gauche par rapport
+   aux cordes dessinées. Autrement dit, la position de la découpe est
+   calculée dans le repère de l'instrument, pas dans celui de la feuille.
+3. **La mise en page se réduit surtout au placement vertical** :
+   - éviter les chevauchements de libellés d'accords avec les liaisons ;
+   - rester à gauche de la diagonale ;
+   - gérer le passage à une deuxième page.
+4. **Transposition et choix de la plage** : choisir la note de départ (ou une
+   transposition) pour que toutes les notes tombent sur des cordes existantes.
+5. **Entrées possibles** : saisie maison, ABC, MusicXML, MIDI. À étudier.
+
+## Questions ouvertes
+
+- Mesures à faire : nombre de cordes de mélodie, écartement (mm), angle et
+  position de la ligne de découpe, pour chaque modèle visé.
+- Signification des parenthèses et des tildes.
