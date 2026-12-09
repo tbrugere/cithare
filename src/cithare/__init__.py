@@ -53,3 +53,10 @@ def main(output: Path, config_path: Path | None, leftmost: Pitch | None) -> None
     )
     draw_sheet(cairo.Context(surface), sheet)
     surface.finish()
+
+
+def run() -> None:
+    """Entry point of the `cithare` command (see pyproject.toml)."""
+    parser = get_argument_parser()
+    arguments = parser.parse_args()
+    main(arguments.output, arguments.config, arguments.leftmost)
