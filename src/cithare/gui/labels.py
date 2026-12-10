@@ -28,7 +28,7 @@ SCORE: dict[str, tuple[str, str]] = {
     "measures": (
         "Mesures",
         "Mesures à garder, ex. 9-16, 9- ou -16, numérotées comme dans le "
-        "fichier (l'anacrouse est la 0)",
+        "fichier (l'anacrouse est la 0) ; par défaut : toutes",
     ),
     "transpose": (
         "Transposition",
