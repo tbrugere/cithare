@@ -741,6 +741,7 @@ def _anneal(c: _Compactor, sheet: Sheet, style: Style, page_bottom: float) -> No
         wall=(c.wall0, c.wall_slope),
         measures=measures,
         energy=style.energy,
+        max_rise=c.max_rise,
     )
     annealer.run(style.anneal)
     for i in range(len(c.xs)):

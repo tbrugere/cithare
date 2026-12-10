@@ -88,17 +88,20 @@ class Annealer:
         wall: tuple[float, float],
         measures: list[tuple[int, int]],
         energy: Energy,
+        max_rise: float | None = None,
     ) -> None:
         """`options[i][c]`: boxes of option c of event i, relative to its
         reference point; `ranks[i][c]`: its glyph's rank in the event's
         preferences (0: preferred); `wall`: the cut line y = a + b x; `measures`:
-        (first event, end) of each measure."""
+        (first event, end) of each measure; `max_rise`: how far above the
+        event before it an event may be, if limited."""
         self.xs, self.options, self.ranks = xs, options, ranks
         self.ys, self.choice = list(ys), list(choice)
         self.top, self.bottom, self.width = top, bottom, width
         self.wall = wall
         self.measures = [m for m in measures if m[1] - m[0] > 1]
         self.e = energy
+        self.max_rise = max_rise
         self.n = len(xs)
         self.rects = [self._rects(i, self.choice[i], self.ys[i]) for i in range(self.n)]
         self.ebox = [bounding([], rects) for rects in self.rects]
@@ -291,6 +294,8 @@ class Annealer:
             lowest = self.lowest_y(i, c)
             if lowest is None or y < lowest:
                 return h
+        if self.max_rise is not None and not self._rises_ok(new):
+            return h
         old = {
             i: (self.choice[i], self.ys[i], self.rects[i], self.ebox[i]) for i in moved
         }
@@ -309,6 +314,18 @@ class Annealer:
             self.choice[i], self.ys[i], self.rects[i], self.ebox[i] = c, y, rects, ebox
         self._refile(moved)
         return h
+
+    def _rises_ok(self, new: dict[int, tuple[int, float]]) -> bool:
+        """No event of `new` (event: option, y), nor the one after it,
+        too far above the event before it."""
+        assert self.max_rise is not None
+
+        def y(i: int) -> float:
+            return new[i][1] if i in new else self.ys[i]
+
+        pairs = {(i - 1, i) for i in new if i > 0}
+        pairs |= {(i, i + 1) for i in new if i < self.n - 1}
+        return all(y(b) >= y(a) - self.max_rise for a, b in pairs)
 
     def _file(self, i: int) -> None:
         """File event i, and the line from it, in the band indexes."""
