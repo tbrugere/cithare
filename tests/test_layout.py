@@ -16,7 +16,6 @@ from cithare.layout.compact import (
     _abscissae,
     _block_ends,
     _Compactor,
-    _labels_by_event,
     _options,
     lay_out,
 )
@@ -81,6 +80,10 @@ def check_invariants(layout: Layout) -> None:
     for i, (a, b) in enumerate(segments):
         for label in labels:
             assert not segment_hits_rect(a, b, label), (i, label)
+    for label in labels:  # nor on a glyph, nor on another label
+        assert not any(label.overlaps(r) for r in rects), label
+    for a, b in itertools.combinations(labels, 2):
+        assert not a.overlaps(b), (a, b)
     # Nothing in the part cut away, nor off the page sideways.
     width = to_mm(layout.sheet.page.width)
     for r in [*rects, *labels]:
@@ -245,12 +248,8 @@ def test_fixed_point_has_no_higher_free_place(seed: int) -> None:
     score = random_walk(30, seed)
     sheet, style = Sheet(), Style(max_move=None)
     space, pad = to_mm(style.staff_space), to_mm(style.padding)
-    labels = _labels_by_event(score)
     xs = _abscissae(score.melody, sheet)
-    options = [
-        _options(e, labels.get(i), space, pad, style)
-        for i, e in enumerate(score.melody)
-    ]
+    options = [_options(e, space, pad) for e in score.melody]
     c = _Compactor(sheet, style, xs, options)
     c.start()
     while c.sweep():

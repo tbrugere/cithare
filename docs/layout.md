@@ -18,23 +18,17 @@ un espace libre, tant que rien ne se chevauche (précision de l'utilisateur).
 ## Contraintes dures
 
 1. **Notes** : les boîtes englobantes de deux notes ne se chevauchent pas. La
-   boîte comprend la tête, la hampe, les crochets, le point et le libellé
-   d'accord éventuel.
+   boîte comprend la tête, la hampe, les crochets et le point.
 2. **Segments** : le segment qui relie deux notes consécutives ne coupe aucun
    autre segment, sauf aux extrémités qu'ils partagent. Les flèches de saut
    rouges (reprises, coda, « pour finir ») ne sont **pas** concernées : elles
    peuvent croiser la mélodie.
 3. **Segments contre notes** : un segment ne traverse aucune boîte de note,
-   sauf les glyphes de ses deux extrémités. Il ne traverse pas non plus leurs
-   libellés d'accord. Avant le 2026-12-10, ces libellés étaient exclus avec
-   le glyphe, et la plupart étaient barrés par les segments de leur propre
-   note (34 sur 41 dans Moon River). Une ligne en pente douce qui part du
-   côté du libellé le traverse : c'est un intervalle de hauteurs interdites,
-   l'ombre du libellé vue de la note voisine mais portée par la note qui
-   bouge (`carried_shadow`). La disposition empilée de départ en tient
-   compte, et choisit le côté du libellé qui laisse la note la plus haute.
-   Libellés décalés au-dessus ou au-dessous de la tête : essayés, sans gain
-   (au mieux neutres, sinon plus de croisements sur Yesterday), retirés.
+   sauf celles de ses deux extrémités.
+7. **Libellés d'accord** : aucun segment ne traverse un libellé, même ceux
+   de ses deux extrémités, et un libellé ne chevauche ni une note ni un
+   autre libellé. Ils sont placés **après** les notes (voir les marques
+   ci-dessous).
 4. **Zone utile** : chaque note reste entre l'en-tête et le bandeau, et à
    gauche de la ligne de découpe. Celle-ci est calculée à partir de la
    géométrie de l'instrument et de la corde la plus à gauche (voir
@@ -284,9 +278,8 @@ Autres choix :
 
 - Un silence n'a pas de corde : il se place à mi-chemin entre les notes
   qui l'entourent, et le trait de la mélodie passe par lui.
-- Le libellé d'accord est essayé à droite de la note, puis à gauche. Pour
-  le soupir, la version droite est essayée avant la version couchée, à
-  chaque hauteur.
+- Pour le soupir, la version droite est essayée avant la version couchée,
+  à chaque hauteur.
 - Calcul en `float` (mm) dans `cithare.layout.geometry` ; tests de collision
   en O(n²) par position essayée.
 
@@ -312,6 +305,28 @@ s'arrête à 287 mm, et chaque pas est limité à 4,4 mm. Essais :
 Les barres de mesure (et, plus bas, les reprises) se placent une fois les
 notes fixées ; elles ne déplacent jamais rien et n'entrent pas dans les
 tests de collision des notes.
+
+**Libellés d'accord (2026-12-10).** Ils ne comptent pas dans le
+placement des notes : chacun se place ensuite près de sa note, à la
+position la plus proche (centre du libellé au point de la note) qui ne
+touche ni glyphe, ni segment, ni libellé déjà placé, et reste dans la
+page : à droite ou à gauche, au niveau de la tête, ou de plus en plus
+au-dessus ou au-dessous, plus ou moins loin (`marks.chord_labels`).
+Faute de place libre, celle qui touche le moins, avec un avertissement.
+
+Trois façons essayées pour qu'aucun segment ne traverse un libellé, ce
+que l'utilisateur préfère pourtant à un croisement de lignes :
+
+| | Scarborough | Moon River | El Condor | Yesterday |
+|---|---|---|---|---|
+| libellé dans la boîte de la note, règle dure | 1980 mm, 2,1 s | 2668 mm, 3,2 s | 2494 mm, 4,1 s | 6 croisements, 6,3 s |
+| règle souple (le recuit la pénalise) | 4 libellés barrés, 1,1 s | 2 barrés, 1,8 s | 2494 mm, 4,1 s | 3 barrés, 2,9 s |
+| libellés placés après (retenu) | 1803 mm, aucun barré, 1,0 s | 2585 mm, 1,5 s | 2499 mm, 3,9 s | 1868 mm, aucun croisement, 2,4 s |
+
+Placés après, les libellés ne touchent plus rien sur ces morceaux, chacun
+reste plus près de sa note que de toute autre (6,6 mm au plus du point
+de la note), et les notes, libres de leurs libellés, se tassent mieux.
+La moitié des libellés de Yesterday quittent la position par défaut.
 
 **Barres de mesure.** Un petit trait rouge en travers du segment de la
 mélodie, perpendiculaire à lui (`notation-cithare.md`). Les événements

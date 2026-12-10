@@ -22,7 +22,7 @@ next one is already placed and checked against.
 
 Placement of each event: x is its string's; a rest sits halfway between
 its neighbouring notes. Each event tries its glyph options in order, each
-with its chord label on the right, then on the left. Valid means:
+(chord labels are placed afterwards, see `marks`). Valid means:
 
 - boxes inside the page, below the header and the cut line (the bottom
   of the page is only checked at the end);
@@ -50,7 +50,6 @@ from cithare.layout.geometry import (
     Pt,
     Rect,
     bounding,
-    carried_shadow,
     corners,
     segment_hits_rect,
     segments_cross,
@@ -59,7 +58,8 @@ from cithare.layout.geometry import (
 )
 from cithare.layout.instrument import Sheet
 from cithare.layout.marks import annotations, bar_lines
-from cithare.layout.placed import ChordLabel, Layout, Placed
+from cithare.layout.marks import chord_labels as place_chord_labels
+from cithare.layout.placed import Layout, Placed
 from cithare.layout.text import Font, ink_box
 from cithare.layout.units import Q_, Length, mm, to_mm
 from cithare.music.score import Chord, Event, Free, Note, OnString, Score
@@ -68,9 +68,6 @@ log = logging.getLogger(__name__)
 
 MOVE_EPS = 1e-6
 MARGIN = 1e-5
-LABELS = slice(1, None)
-"""An event's boxes: its glyph's, then its chord label's if any. Its own
-lines start at its glyph, but must miss its label."""
 """Kept between an event and the end of an interval it was pushed to."""
 MAX_RETRIES = 50
 """Rejections by the exact tests before giving up on an event."""
@@ -90,8 +87,6 @@ class Style:
     padding: Length = Q_(0.3, mm)
     """Kept free around every box."""
     chord_font: Font = field(default_factory=lambda: Font(bold=True, size=3.5))
-    chord_gap: Length = Q_(0.6, mm)
-    """Between a note and its chord label."""
     header: Length = Q_(25.0, mm)
     """Kept free at the top of the page, for the title."""
     footer: Length = Q_(10.0, mm)
@@ -134,9 +129,7 @@ class Style:
 class _Option:
     symbol: Symbol
     rects: tuple[Rect, ...]
-    """Symbol box, then label box if any; relative to the reference point."""
-    label_origin: Pt | None
-    """Relative start of the label's baseline."""
+    """Symbol box, relative to the reference point."""
     rank: int = 0
     """Preference of the glyph among the event's options (0: preferred)."""
 
@@ -210,39 +203,20 @@ class _Compactor:
     # --- Start
 
     def start(self) -> None:
-        """Each event below the previous one, and low enough that the line
-        coming in misses both chord labels: valid by construction. Of the
-        preferred glyph's options (label sides), the highest."""
+        """Each event below the previous one: valid by construction."""
         previous_bottom = -math.inf
         for i, opts in enumerate(self.options):
-            placed = [
-                (self._start_y(i, option, previous_bottom), c)
-                for c, option in enumerate(opts)
-                if option.rank == opts[0].rank
-            ]
-            y, c = min(placed)
-            self._set(i, c, y)
+            option = opts[0]
+            top_offset = min(r.top for r in option.rects)
+            y = max(self.top - top_offset, previous_bottom - top_offset)
+            if i > 0:
+                y = max(y, self.ys[i - 1] + MOVE_EPS)
+            # Below the cut line.
+            for r in option.rects:
+                wall = self.wall0 + self.wall_slope * (self.xs[i] + r.right)
+                y = max(y, wall - r.top)
+            self._set(i, 0, y)
             previous_bottom = max(r.bottom for r in self.rects[i])
-
-    def _start_y(self, i: int, option: _Option, previous_bottom: float) -> float:
-        top_offset = min(r.top for r in option.rects)
-        y = max(self.top - top_offset, previous_bottom - top_offset)
-        # Below the cut line.
-        for r in option.rects:
-            wall = self.wall0 + self.wall_slope * (self.xs[i] + r.right)
-            y = max(y, wall - r.top)
-        if i == 0:
-            return y
-        y = max(y, self.ys[i - 1] + MOVE_EPS)
-        p, x = self._ref(i - 1), self.xs[i]
-        spans = [carried_shadow(p, x, corners(r)) for r in option.rects[LABELS]] + [
-            shadow(p, x, corners(r)) for r in self.rects[i - 1][LABELS]
-        ]
-        forbidden = sorted(s for s in spans if s is not None)
-        for a, b in forbidden:  # by start: one pass pushes past them all
-            if a <= y <= b:
-                y = b + MARGIN
-        return y
 
     # --- Validity of event i at (option, y), everything else fixed
 
@@ -282,9 +256,6 @@ class _Compactor:
             (_, a, b), (_, c, d) = own
             if segments_cross(a, b, c, d):
                 return False
-        for label in rects[LABELS]:
-            if any(segment_hits_rect(p, q, label) for _, p, q in own):
-                return False  # its own lines through its chord label
         # Everything that moves fits in this box: a fixed segment or box
         # outside it cannot be hit (cheap rejection of most of the page).
         moving = bounding([ref, *(p for _, a, b in own for p in (a, b))], rects)
@@ -321,18 +292,14 @@ class _Compactor:
         return True
 
     def _boxes_clear(self, i: int, own: list[tuple[int, Pt, Pt]], moving: Rect) -> bool:
-        """Moving segments against fixed boxes, but their own far end's
-        glyph."""
+        """Moving segments against fixed boxes, but their own far end's."""
         for j in sorted(self.event_index.near(moving.top, moving.bottom)):
             if j == i:
                 continue
-            for k, r in enumerate(self.rects[j]):
+            for r in self.rects[j]:
                 if moving.apart(r):
                     continue
-                if any(
-                    (j != end or k >= LABELS.start) and segment_hits_rect(p, q, r)
-                    for end, p, q in own
-                ):
+                if any(j != end and segment_hits_rect(p, q, r) for end, p, q in own):
                     self._blockers.add(j)
                     return False
         return True
@@ -519,15 +486,7 @@ class _Compactor:
             [(x, lowest), (x, current), *(p for _, p in links)],
             tuple(r.shifted(0.0, y) for r in own for y in (lowest, current)),
         )
-        carried: list[_Interval] = []
-        for r in own[LABELS]:  # its own lines through its chord label
-            label = corners(r.shifted(-x, 0.0))
-            for end, p in links:
-                span = carried_shadow(p, x, label)
-                if span is not None:
-                    carried.append((*span, (end,)))
         return [
-            *carried,
             *self._forbidden_by_boxes(i, own, links, region),
             *self._forbidden_by_lines(i, own, links, region),
         ]
@@ -541,14 +500,14 @@ class _Compactor:
         for j in sorted(self.event_index.near(region.top, region.bottom)):
             if j == i:
                 continue
-            for k, o in enumerate(self.rects[j]):
+            for o in self.rects[j]:
                 if region.apart(o):
                     continue
                 for r in own:
                     if r.left < o.right - EPS and o.left < r.right - EPS:
                         result.append((o.top - r.bottom, o.bottom - r.top, (j,)))
                 for end, p in links:
-                    if j != end or k >= LABELS.start:
+                    if j != end:
                         span = shadow(p, x, corners(o))
                         if span is not None:
                             result.append((*span, (j,)))
@@ -635,7 +594,7 @@ class _Compactor:
         """None if the block lo..hi-1 fits moved by dy; else how far down
         to look next."""
         block = _Block(self, lo, hi, dy)
-        jump = self._zone_jump(tuple(r for _, _, r in block.rects))
+        jump = self._zone_jump(tuple(r for _, r in block.rects))
         if jump != 0:
             return jump
         jump = block.overlap_jump()
@@ -647,12 +606,8 @@ class _Compactor:
 def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
     style = style or Style()
     space, pad = to_mm(style.staff_space), to_mm(style.padding)
-    labels = _labels_by_event(score)
     xs = _abscissae(score.melody, sheet)
-    options = [
-        _options(event, labels.get(i), space, pad, style)
-        for i, event in enumerate(score.melody)
-    ]
+    options = [_options(event, space, pad) for i, event in enumerate(score.melody)]
     compactor = _Compactor(sheet, style, xs, options)
     compactor.block_ends = _block_ends(score, style.phrase)
     page_bottom = to_mm(sheet.page.height) - to_mm(style.footer)
@@ -694,17 +649,18 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
         )
 
     placed: list[Placed] = []
-    chord_labels: list[ChordLabel] = []
     for i, event in enumerate(score.melody):
         option = options[i][compactor.choice[i]]
         x, y = xs[i], compactor.ys[i]
         placed.append(Placed(event, option.symbol, Q_(x, mm), Q_(y, mm)))
-        chord = labels.get(i)
-        if chord is not None and option.label_origin is not None:
-            lx, ly = option.label_origin
-            chord_labels.append(
-                ChordLabel(chord.symbol, Q_(x + lx, mm), Q_(y + ly, mm))
-            )
+    chord_labels = place_chord_labels(
+        _labels_by_event(score),
+        placed,
+        space,
+        style.chord_font,
+        sheet,
+        to_mm(style.header),
+    )
     label_boxes = [
         ink_box(label.text, style.chord_font).shifted(to_mm(label.x), to_mm(label.y))
         for label in chord_labels
@@ -759,12 +715,9 @@ class _Block:
         self.c, self.lo, self.hi = c, lo, hi
         n = len(c.xs)
         self.rects = [
-            (j, k, r.shifted(0.0, dy))
-            for j in range(lo, hi)
-            for k, r in enumerate(c.rects[j])
+            (j, r.shifted(0.0, dy)) for j in range(lo, hi) for r in c.rects[j]
         ]
-        """(event, index in its boxes, box)."""
-        self.box = bounding([], tuple(r for _, _, r in self.rects))
+        self.box = bounding([], tuple(r for _, r in self.rects))
         pts = [(c.xs[j], c.ys[j] + dy) for j in range(lo, hi)]
         self.segments = list(itertools.pairwise(pts))
         self.links: list[tuple[int, Pt, Pt]] = [(lo - 1, c._ref(lo - 1), pts[0])]
@@ -780,7 +733,7 @@ class _Block:
             for other in self.c.rects[j]:
                 if self.box.apart(other):
                     continue
-                for _, _, r in self.rects:
+                for _, r in self.rects:
                     if r.overlaps(other):
                         jump = max(jump, other.bottom - r.top)
         return jump
@@ -802,7 +755,7 @@ class _Block:
             if self.moving.apart(bounding([a, b])):
                 continue
             if (
-                any(segment_hits_rect(a, b, r) for _, _, r in self.rects)
+                any(segment_hits_rect(a, b, r) for _, r in self.rects)
                 or any(segments_cross(p, q, a, b) for p, q in self.segments)
                 or any(segments_cross(p, q, a, b) for _, p, q in self.links)
             ):
@@ -812,12 +765,11 @@ class _Block:
     def _lines_hit_outside_boxes(self) -> bool:
         """The block's lines and links against outside boxes."""
         for j in self.outside:
-            for k, r in enumerate(self.c.rects[j]):
+            for r in self.c.rects[j]:
                 if self.moving.apart(r):
                     continue
                 if any(segment_hits_rect(p, q, r) for p, q in self.segments) or any(
-                    (j != end or k >= LABELS.start) and segment_hits_rect(p, q, r)
-                    for end, p, q in self.links
+                    j != end and segment_hits_rect(p, q, r) for end, p, q in self.links
                 ):
                     return True
         return False
@@ -826,10 +778,7 @@ class _Block:
         """Links against the inside of the block, and each other."""
         for end, p, q in self.links:
             near = self.lo if end == self.lo - 1 else self.hi - 1
-            if any(
-                (j != near or k >= LABELS.start) and segment_hits_rect(p, q, r)
-                for j, k, r in self.rects
-            ):
+            if any(j != near and segment_hits_rect(p, q, r) for j, r in self.rects):
                 return True
             if any(segments_cross(p, q, a, b) for a, b in self.segments):
                 return True
@@ -923,26 +872,12 @@ def _abscissae(melody: list[Event], sheet: Sheet) -> list[float]:
     return result
 
 
-def _options(
-    event: Event, chord: Chord | None, space: float, pad: float, style: Style
-) -> list[_Option]:
-    """Every way to draw `event`: each glyph option, with its chord label
-    on the right, then on the left."""
+def _options(event: Event, space: float, pad: float) -> list[_Option]:
+    """Every way to draw `event`: each glyph option. Chord labels are placed
+    afterwards (`marks.chord_labels`)."""
     result: list[_Option] = []
     for rank, symbol in enumerate(event.glyph_options()):
         b = bbox(symbol)
         box = Rect(b.left * space, b.top * space, b.right * space, b.bottom * space)
-        padded = box.grown(pad)
-        if chord is None:
-            result.append(_Option(symbol, (padded,), None, rank))
-            continue
-        ink = ink_box(chord.symbol, style.chord_font)
-        gap = to_mm(style.chord_gap)
-        baseline = -(ink.top + ink.bottom) / 2  # centre the text on the head
-        for origin_x in (
-            box.right + gap - ink.left,  # right
-            box.left - gap - ink.right,  # left
-        ):
-            label = ink.shifted(origin_x, baseline).grown(pad)
-            result.append(_Option(symbol, (padded, label), (origin_x, baseline), rank))
+        result.append(_Option(symbol, (box.grown(pad),), rank))
     return result

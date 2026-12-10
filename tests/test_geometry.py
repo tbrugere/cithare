@@ -6,7 +6,6 @@ from cithare.layout.geometry import (
     BandIndex,
     Pt,
     Rect,
-    carried_shadow,
     corners,
     segment_hits_rect,
     segments_cross,
@@ -101,21 +100,6 @@ def test_shadow_of_a_box() -> None:
         assert not segment_hits_rect((0.0, 0.0), (10.0, y), r)
     for y in (2.0, 4.5):
         assert segment_hits_rect((0.0, 0.0), (10.0, y), r)
-
-
-def test_carried_shadow() -> None:
-    """A label beside the moving end, from 2 to 6 mm right of it and 1 mm
-    above to 1 mm below; the fixed end 20 mm to the right."""
-    label = Rect(2.0, -1.0, 6.0, 1.0)
-    p = (20.0, 0.0)
-    span = carried_shadow(p, 0.0, corners(label))
-    assert span is not None
-    lo, hi = span
-    for y in (lo - 0.01, hi + 0.01):
-        assert not segment_hits_rect((0.0, y), p, label.shifted(0.0, y))
-    for y in (lo + 0.01, (lo + hi) / 2, hi - 0.01):
-        assert segment_hits_rect((0.0, y), p, label.shifted(0.0, y))
-    assert carried_shadow((-20.0, 0.0), 0.0, corners(label)) is None
 
 
 def test_vertical_shadow() -> None:

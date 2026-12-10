@@ -28,7 +28,7 @@ from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Annotation, BarLine, ChordLabel, Placed
 from cithare.layout.text import Font, ink_box
 from cithare.layout.units import Q_, mm, to_mm
-from cithare.music.score import Repeat, Score, Sign
+from cithare.music.score import Chord, Repeat, Score, Sign
 
 log = logging.getLogger(__name__)
 
@@ -247,6 +247,71 @@ def bar_line_rect(bar: BarLine, space: float) -> Rect:
     reach = half * space + repeat_width(space)
     x, y = to_mm(bar.x), to_mm(bar.y)
     return Rect(x - reach, y - reach, x + reach, y + reach)
+
+
+# --- Chord labels
+
+
+LABEL_GAPS = (0.6, 1.5, 3.0)
+"""Between a note's glyph and its chord label, tried in turn, in mm."""
+LABEL_SHIFTS = (0.0, -0.6, 0.6, -1.2, 1.2, -1.8, 1.8)
+"""Label heights tried, in label heights above (-) or below the head."""
+LABEL_PADDING = 0.3
+"""Kept free around a chord label, in mm."""
+
+
+def chord_labels(
+    chords: dict[int, Chord],
+    placed: Sequence[Placed],
+    space: float,
+    font: Font,
+    sheet: Sheet,
+    top: float,
+) -> list[ChordLabel]:
+    """A label for each chord change, next to its event (`chords`: by event
+    index), placed once the events are: the nearest position around the
+    event that touches no glyph, no line and no label placed before, and
+    stays on the page (docs/layout.md). Without one, the nearest of those
+    that touch the fewest, with a warning."""
+    glyphs = [symbol_rect(p, space) for p in placed]
+    points = [(to_mm(p.x), to_mm(p.y)) for p in placed]
+    zone = _Obstacles([], list(itertools.pairwise(points)), sheet, top)
+    result: list[ChordLabel] = []
+    labels: list[Rect] = []
+    for i, chord in sorted(chords.items()):
+        ink = ink_box(chord.symbol, font)
+        tries = _label_candidates(ink, glyphs[i], points[i])
+        zone.rects = glyphs + labels
+        clear = [o for o in tries if zone.clear(ink.shifted(*o).grown(LABEL_PADDING))]
+        if clear:
+            origin = clear[0]
+        else:
+            origin = min(tries, key=lambda o: zone.hits(ink.shifted(*o)))
+            log.warning("chord %s at event %d: no free place", chord.symbol, i + 1)
+        labels.append(ink.shifted(*origin).grown(LABEL_PADDING))
+        result.append(ChordLabel(chord.symbol, Q_(origin[0], mm), Q_(origin[1], mm)))
+    return result
+
+
+def _label_candidates(ink: Rect, glyph: Rect, head: Pt) -> list[Pt]:
+    """Origins (start of baseline) of a label of box `ink` around an event
+    of box `glyph` and reference point `head`: right or left, level with
+    the head or above or below, close or further; nearest first."""
+    x, y = head
+    height = ink.bottom - ink.top
+    middle = y - (ink.top + ink.bottom) / 2
+    found: list[tuple[float, int, Pt]] = []
+    for shift in LABEL_SHIFTS:
+        for gap in LABEL_GAPS:
+            for origin_x in (
+                glyph.right + gap - ink.left,
+                glyph.left - gap - ink.right,
+            ):
+                o = (origin_x, middle + shift * height)
+                r = ink.shifted(*o)
+                d = math.hypot((r.left + r.right) / 2 - x, (r.top + r.bottom) / 2 - y)
+                found.append((d, len(found), o))
+    return [o for _, _, o in sorted(found)]
 
 
 # --- Texts next to events
