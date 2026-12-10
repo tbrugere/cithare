@@ -15,6 +15,7 @@ from cithare.config import Config
 from cithare.layout.compact import LayoutError, lay_out
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Layout
+from cithare.music.halve import halve_durations
 from cithare.music.merge import simplify_rhythm
 from cithare.music.score import Chord, ChordKind, Pitch, Score
 from cithare.music.transpose import (
@@ -51,13 +52,17 @@ def arrange(
     keep_sevenths: bool = False,
     keep_ties: bool = False,
     keep_rests: bool = False,
+    halve: bool = False,
 ) -> Arranged:
-    """Merge tied notes, and short rests into the note before (unless
+    """Halve the durations if `halve` (`cithare.music.halve`), merge tied
+    notes, and short rests into the note before (unless
     `keep_ties`, `keep_rests`; see `cithare.music.merge`), simplify
     sevenths (unless `keep_sevenths`), transpose by `semitones` or into
     the best key whose layout fits (None), lay out. The leftmost string is
     `leftmost`, or the lowest note. Logs what the player must do. Raises
     LayoutError if no key tried fits."""
+    if halve:
+        score = halve_durations(score)
     score = simplify_rhythm(score, ties=not keep_ties, rests=not keep_rests)
     if not keep_sevenths:
         score = simplify_chords(score)
