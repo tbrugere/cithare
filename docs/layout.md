@@ -372,5 +372,22 @@ dessinées. Lecture : music21 ne les reconnaît qu'en MusicXML (`<segno/>`,
 `!coda!`, `!D.C.!`, `!fine!` et les annotations `"^D.C."` sont perdus à
 la lecture.
 
+### Position de la feuille et encart des accords (2026-12-10)
+
+Par défaut, la note la plus aiguë tombe sur l'avant-dernière corde de la
+feuille (`RIGHT_MARGIN` : la dernière est au bord de la page, sans place
+pour un crochet ou une étiquette), sans descendre sous la corde la plus
+grave de l'instrument. Les notes n'y gagnent aucune place (chaque corde
+garde sa longueur), mais les cordes inutilisées à gauche sont longues :
+le haut à gauche n'est plus coupé, place pour le titre et l'encart.
+
+L'encart (`cithare.layout.legend`) liste les accords du morceau, dans
+l'ordre des groupes de l'instrument, avec ce qu'ils demandent : corde à
+baisser pour un mineur, cordes mélodiques, absent de l'instrument. Placé
+en dernier, comme les étiquettes : premier emplacement libre en partant
+du haut à gauche, sous le titre. Version complète (un accord par ligne)
+si elle tient quelque part, sinon les accords seuls sur une ligne, sinon
+rien (avertissement).
+
 Pistes : d'autres ordres de passe (heuristiques), accélérer les tests de
 collision si les morceaux réels sont lents, repli « écrire plus petit ».

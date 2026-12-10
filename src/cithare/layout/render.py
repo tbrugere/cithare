@@ -13,6 +13,7 @@ import cairo
 from cithare.glyphs import smufl
 from cithare.glyphs.symbols import Placement, draw_glyph, draw_symbol
 from cithare.layout.instrument import Sheet
+from cithare.layout.legend import CHORD_FONT, legend_texts
 from cithare.layout.marks import (
     BAR_LENGTH,
     MARK_FONT,
@@ -23,7 +24,7 @@ from cithare.layout.marks import (
     repeat_scale,
     repeat_width,
 )
-from cithare.layout.placed import BarLine, Layout
+from cithare.layout.placed import BarLine, Layout, Legend
 from cithare.layout.text import Font
 from cithare.layout.units import to_mm, to_pt
 from cithare.music.score import Note
@@ -146,6 +147,9 @@ def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
         cr.move_to(to_mm(label.x), to_mm(label.y))
         cr.show_text(label.text)
 
+    if layout.legend is not None:
+        _draw_legend(cr, layout.legend)
+
     cr.set_source_rgb(*MARK_RED)
     for bar in layout.bars:
         _draw_bar_line(cr, bar, space)
@@ -164,6 +168,25 @@ def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
                 SIGN_SCALE * space,
                 Placement.CENTER,
             )
+    cr.restore()
+
+
+def _draw_legend[S: cairo.Surface](cr: cairo.Context[S], legend: Legend) -> None:
+    """A white box with a thin frame; chords in red, notes in black."""
+    box, texts = legend_texts(legend.entries, legend.full)
+    x, y = to_mm(legend.x), to_mm(legend.y)
+    cr.save()
+    cr.rectangle(x, y, box.right - box.left, box.bottom - box.top)
+    cr.set_source_rgb(1, 1, 1)
+    cr.fill_preserve()
+    cr.set_source_rgb(0, 0, 0)
+    cr.set_line_width(0.2)
+    cr.stroke()
+    for text, font, tx, ty in texts:
+        cr.set_source_rgb(*(CHORD_RED if font is CHORD_FONT else (0, 0, 0)))
+        font.apply(cr)
+        cr.move_to(x + tx, y + ty)
+        cr.show_text(text)
     cr.restore()
 
 

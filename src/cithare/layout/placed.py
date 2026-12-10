@@ -60,6 +60,28 @@ class Annotation:
 
 
 @dataclass(frozen=True)
+class LegendEntry:
+    """A line of the chord box."""
+
+    chord: str
+    note: str = ""
+    """What the player must do for it, if anything: a string to lower, the
+    melody strings, not on the instrument."""
+
+
+@dataclass(frozen=True)
+class Legend:
+    """The chord box (`cithare.layout.legend`)."""
+
+    entries: tuple[LegendEntry, ...]
+    full: bool
+    """With the notes, one chord a line; else the chords alone, in a row."""
+    x: Length
+    y: Length
+    """Top left corner of the box."""
+
+
+@dataclass(frozen=True)
 class Layout:
     sheet: Sheet
     staff_space: Length
@@ -72,3 +94,4 @@ class Layout:
     bars: list[BarLine] = field(default_factory=list[BarLine])
     """Bar lines and repeat signs."""
     annotations: list[Annotation] = field(default_factory=list[Annotation])
+    legend: Legend | None = None

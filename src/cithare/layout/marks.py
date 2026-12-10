@@ -25,7 +25,7 @@ from cithare.layout.geometry import (
     segments_cross,
 )
 from cithare.layout.instrument import Sheet
-from cithare.layout.placed import Annotation, BarLine, ChordLabel, Placed
+from cithare.layout.placed import Annotation, BarLine, ChordLabel, Layout, Placed
 from cithare.layout.text import Font, ink_box
 from cithare.layout.units import Q_, mm, to_mm
 from cithare.music.score import Chord, Repeat, Score, Sign
@@ -278,7 +278,7 @@ def chord_labels(
     that touch the fewest, with a warning."""
     glyphs = [symbol_rect(p, space) for p in placed]
     points = [(to_mm(p.x), to_mm(p.y)) for p in placed]
-    zone = _Obstacles([], list(itertools.pairwise(points)), sheet, top)
+    zone = Obstacles([], list(itertools.pairwise(points)), sheet, top)
     result: list[ChordLabel] = []
     labels: list[Rect] = []
     for i, chord in sorted(chords.items()):
@@ -321,7 +321,10 @@ def _label_candidates(ink: Rect, glyph: Rect, head: Pt) -> list[Pt]:
 
 
 @dataclass
-class _Obstacles:
+class Obstacles:
+    """What a mark placed after the notes must not touch: inside the page,
+    below `top` and the cut line, off `rects` and `lines`."""
+
     rects: list[Rect]
     lines: list[tuple[Pt, Pt]]
     sheet: Sheet
@@ -332,7 +335,9 @@ class _Obstacles:
         wall = to_mm(self.sheet.wall_y(Q_(r.right, mm)))
         if r.left < 0 or r.right > width or r.top < max(self.top, wall):
             return False
-        return self.hits(r) == 0
+        return not any(r.overlaps(o) for o in self.rects) and not any(
+            segment_hits_rect(a, b, r) for a, b in self.lines
+        )
 
     def hits(self, r: Rect) -> int:
         return sum(r.overlaps(o) for o in self.rects) + sum(
@@ -397,7 +402,7 @@ def annotations(
     offsets = score.offsets()
     events = [symbol_rect(p, space) for p in placed]
     points = [(to_mm(p.x), to_mm(p.y)) for p in placed]
-    obstacles = _Obstacles(
+    obstacles = Obstacles(
         [
             *events,
             *(
@@ -437,3 +442,31 @@ def annotations(
         obstacles.rects.append(ink.shifted(x, y))
         result.append(Annotation(text, Q_(x, mm), Q_(y, mm), sign))
     return result
+
+
+def layout_obstacles(layout: Layout, top: float) -> Obstacles:
+    """Everything drawn by `layout`: events, lines, chord labels, bar
+    lines, annotations."""
+    space = to_mm(layout.staff_space)
+    points = [(to_mm(p.x), to_mm(p.y)) for p in layout.placed]
+    return Obstacles(
+        [
+            *(symbol_rect(p, space) for p in layout.placed),
+            *(
+                ink_box(label.text, layout.chord_font).shifted(
+                    to_mm(label.x), to_mm(label.y)
+                )
+                for label in layout.labels
+            ),
+            *(bar_line_rect(b, space) for b in layout.bars),
+            *(
+                annotation_parts(a.text, a.sign, space)[0].shifted(
+                    to_mm(a.x), to_mm(a.y)
+                )
+                for a in layout.annotations
+            ),
+        ],
+        list(itertools.pairwise(points)),
+        layout.sheet,
+        top,
+    )
