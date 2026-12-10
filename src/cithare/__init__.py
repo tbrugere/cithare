@@ -25,6 +25,9 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
             description="Chord zither score generator.",
             epilog="Edit the configuration: cithare config --help.",
         )
+    selection = parser.add_argument_group("selection")
+    key = parser.add_argument_group("key and chords")
+    rhythm = parser.add_argument_group("rhythm")
     parser.add_argument(
         "score",
         type=Path,
@@ -39,7 +42,7 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         help=f"instrument and page settings (default: {config.default_path()} "
         "if it exists, else built-in defaults)",
     )
-    parser.add_argument(
+    key.add_argument(
         "--leftmost",
         type=Pitch.parse,
         default=None,
@@ -48,7 +51,7 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         "(default: as low as the highest note, on the sheet's rightmost "
         "string, allows)",
     )
-    parser.add_argument(
+    selection.add_argument(
         "--part",
         type=int,
         default=0,
@@ -56,7 +59,7 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         help="part holding the melody, from 0, counting only parts with "
         "notes (default: 0)",
     )
-    parser.add_argument(
+    selection.add_argument(
         "--measures",
         type=MeasureRange.parse,
         default=None,
@@ -65,7 +68,7 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         "from 1 as in the file, a pickup being 0; repeats are not expanded "
         "(default: all)",
     )
-    parser.add_argument(
+    key.add_argument(
         "--transpose",
         type=int,
         default=None,
@@ -74,42 +77,42 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         "with the fewest unplayable chords, sounding the shortest time, then "
         "the lowest melody, nearest to the original)",
     )
-    parser.add_argument(
+    key.add_argument(
         "--keep-sevenths",
         action="store_true",
         help="write seventh chords as such (default: as plain triads, G7 as G)",
     )
-    parser.add_argument(
+    rhythm.add_argument(
         "--keep-ties",
         action="store_true",
         help="keep tied notes as written (default: merged into one note when "
         "one value, maybe dotted, writes them and no bar line or chord falls "
         "between them)",
     )
-    parser.add_argument(
+    rhythm.add_argument(
         "--keep-rests",
         action="store_true",
         help="keep rests as written (default: a rest at most half the note "
         "before it is held into that note, on the same conditions as ties)",
     )
-    parser.add_argument(
+    rhythm.add_argument(
         "--no-simplify-rhythm",
         action="store_true",
         help="keep the rhythm as written: both --keep-ties and --keep-rests",
     )
-    parser.add_argument(
+    rhythm.add_argument(
         "--halve-durations",
         action="store_true",
         help="halve every duration, for a score written with the half note "
         "as its beat; measures are paired to keep their length",
     )
-    parser.add_argument(
+    rhythm.add_argument(
         "--no-measures",
         action="store_true",
         help="draw no bar lines (repeat signs stay), and merge ties and "
         "rests across them",
     )
-    parser.add_argument(
+    rhythm.add_argument(
         "--double-dots",
         action="store_true",
         help="let ties and rests merge into double-dotted values (default: "

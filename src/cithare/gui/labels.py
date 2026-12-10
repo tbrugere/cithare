@@ -103,6 +103,24 @@ CONFIG: dict[str, tuple[str, str]] = {
 }
 
 
+GROUPS = {
+    "positional arguments": "Fichiers",
+    "options": "Options",
+    "selection": "Sélection",
+    "key and chords": "Tonalité et accords",
+    "rhythm": "Rythme",
+    "instrument": "Instrument",
+    "page": "Page",
+}
+"""Titles of the argument groups, shown as tabs."""
+
+
+def translate_groups(groups: Iterable[Any]) -> None:
+    """French titles for the argument groups found in `GROUPS`."""
+    for group in groups:
+        group.title = GROUPS.get(group.title, group.title)
+
+
 def translate(actions: Iterable[Any], labels: dict[str, tuple[str, str]]) -> None:
     """Set the label (metavar) and help of the `actions` found in
     `labels`."""

@@ -1,9 +1,12 @@
 """A window over the command line (Gooey): `cithare-gui`.
 
-Two tabs: "partition" (the `cithare` command, the PDF opened at the end)
-and "config" (`cithare config`, prefilled with the current file). Gooey
-runs this module again without the window (`--ignore-gooey`) to do the
-work, and offers to edit and run again at the end.
+Two commands in the sidebar: "partition" (the `cithare` command, the
+PDF opened at the end) and "config" (`cithare config`, prefilled with the
+current file). Gooey runs this module again without the window
+(`--ignore-gooey`) to do the work, and offers to edit and run again at
+the end. The argument groups (`cithare.gui.labels.GROUPS`) are tabs: the
+first ones hold what is used most, the others what is needed less
+often.
 """
 
 import shlex
@@ -27,12 +30,14 @@ def get_argument_parser(parser: GooeyParser | None = None) -> GooeyParser:
     score = commands.add_parser("partition", help="Faire une partition")
     cithare.get_argument_parser(score)
     labels.translate(score._actions, labels.SCORE)
+    labels.translate_groups(score._action_groups)
     _widgets(score, score="FileChooser", output="FileSaver", config="FileChooser")
     score.set_defaults(open=True)
 
     settings = commands.add_parser("config", help="Modifier la configuration")
     configure.get_argument_parser(settings)
     labels.translate(settings._actions, labels.CONFIG)
+    labels.translate_groups(settings._action_groups)
     _widgets(settings, config="FileChooser")
     try:
         current = config.values(config.load())
@@ -73,7 +78,9 @@ wx.App = _LightApp  # ty: ignore[invalid-assignment]  # Gooey: wx.App(False)
     language="french",
     target=f"{shlex.quote(sys.executable)} -u -m cithare.gui",
     default_size=(760, 720),
-    navigation="TABBED",
+    navigation="SIDEBAR",
+    sidebar_title="Cithare",
+    tabbed_groups=True,
     show_success_modal=False,
 )
 def run() -> None:
