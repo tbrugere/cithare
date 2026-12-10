@@ -55,9 +55,9 @@ def legend_entries(
     entries = []
     for chord in sorted(seen, key=rank):
         if chord in p.unplayable:
-            note = "not on the zither"
+            note = "absent de la cithare"
         elif chord in p.on_strings:
-            note = "melody strings"
+            note = "cordes mélodiques"
         else:
             note = ""
         retune = lowered_string(chord) if chord in p.minors else None

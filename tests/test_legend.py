@@ -28,8 +28,8 @@ def test_entries_in_group_order_with_notes() -> None:
         LegendEntry("C"),
         LegendEntry("G"),
         LegendEntry("Am", retune=("C#", "C")),
-        LegendEntry("A", "melody strings"),
-        LegendEntry("Bb", "not on the zither"),
+        LegendEntry("A", "cordes mélodiques"),
+        LegendEntry("Bb", "absent de la cithare"),
     )
 
 
