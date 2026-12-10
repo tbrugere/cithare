@@ -16,6 +16,7 @@ from cithare.layout.compact import LayoutError, lay_out
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Layout
 from cithare.music.score import Chord, ChordKind, Pitch, Score
+from cithare.music.ties import merge_ties
 from cithare.music.transpose import (
     Transposition,
     lowered_string,
@@ -48,11 +49,16 @@ def arrange(
     leftmost: Pitch | None = None,
     semitones: int | None = None,
     keep_sevenths: bool = False,
+    keep_ties: bool = False,
 ) -> Arranged:
-    """Simplify sevenths (unless `keep_sevenths`), transpose by `semitones`
+    """Merge tied notes where possible (unless `keep_ties`, see
+    `cithare.music.ties`), simplify sevenths (unless `keep_sevenths`),
+    transpose by `semitones`
     or into the best key whose layout fits (None), lay out. The leftmost
     string is `leftmost`, or the lowest note. Logs what the player must do.
     Raises LayoutError if no key tried fits."""
+    if not keep_ties:
+        score = merge_ties(score)
     if not keep_sevenths:
         score = simplify_chords(score)
     groups = conf.instrument.chords

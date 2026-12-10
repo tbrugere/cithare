@@ -75,6 +75,13 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         action="store_true",
         help="write seventh chords as such (default: as plain triads, G7 as G)",
     )
+    parser.add_argument(
+        "--keep-ties",
+        action="store_true",
+        help="keep tied notes as written (default: merged into one note when "
+        "one value, maybe dotted, writes them and no bar line or chord falls "
+        "between them)",
+    )
     return parser
 
 
@@ -87,6 +94,7 @@ def main(
     measures: MeasureRange | None,
     transpose: int | None,
     keep_sevenths: bool,
+    keep_ties: bool,
 ) -> None:
     """Read `score_path`, lay it out and write the PDF to `output`."""
     logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
@@ -99,6 +107,7 @@ def main(
             leftmost=leftmost,
             semitones=transpose,
             keep_sevenths=keep_sevenths,
+            keep_ties=keep_ties,
         )
     except (OSError, InputError, LayoutError, ValueError) as e:
         sys.exit(f"cithare: {e}")
@@ -125,4 +134,5 @@ def run() -> None:
         arguments.measures,
         arguments.transpose,
         arguments.keep_sevenths,
+        arguments.keep_ties,
     )
