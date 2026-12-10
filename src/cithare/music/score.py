@@ -46,6 +46,35 @@ class PitchClass:
             "#" * self.alter if self.alter > 0 else "b" * -self.alter
         )
 
+    @property
+    def semitone(self) -> int:
+        """Semitones above C, from 0 to 11."""
+        return (self.step.value + self.alter) % 12
+
+    @classmethod
+    def parse(cls, text: str) -> Self:
+        """Parse "C", "F#", "Bb"."""
+        m = re.fullmatch(r"([A-G])(#*|b*)", text.strip())
+        if m is None:
+            raise ValueError(f"not a note name: {text!r} (expected e.g. C, F#, Bb)")
+        step, accidentals = m.groups()
+        alter = len(accidentals) if "#" in accidentals else -len(accidentals)
+        return cls(Step[step], alter)
+
+    @classmethod
+    def from_semitone(cls, semitone: int) -> "PitchClass":
+        """The usual chord-root spelling: C#, Eb, F#, Ab, Bb."""
+        return _CHORD_ROOTS[semitone % 12]
+
+    def __add__(self, semitones: int) -> "PitchClass":
+        return PitchClass.from_semitone(self.semitone + semitones)
+
+
+_CHORD_ROOTS = tuple(
+    PitchClass.parse(name)
+    for name in ("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
+)
+
 
 _SHARP_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
@@ -227,6 +256,17 @@ class Chord:
     def symbol(self) -> str:
         """English chord symbol, as printed: "Dm", "G7", "Bb"."""
         return self.root.name + self.kind.value
+
+    @property
+    def minor(self) -> bool:
+        return self.kind in (ChordKind.MINOR, ChordKind.MINOR_SEVENTH)
+
+    def triad(self) -> "Chord":
+        """Without its seventh: G7 -> G, Am7 -> Am."""
+        return Chord(self.root, ChordKind.MINOR if self.minor else ChordKind.MAJOR)
+
+    def __add__(self, semitones: int) -> "Chord":
+        return Chord(self.root + semitones, self.kind)
 
 
 @dataclass(frozen=True)
