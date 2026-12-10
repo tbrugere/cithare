@@ -5,22 +5,25 @@ Command line: `python -m cithare` (or `cithare`), see `get_argument_parser`.
 
 import logging
 import sys
-from argparse import ArgumentParser
+from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
-from cithare import config
+from cithare import config, configure
 from cithare.arrange import arrange
 from cithare.input.measures import MeasureRange
 from cithare.input.reader import InputError, read_score
 from cithare.layout.compact import LayoutError
 from cithare.layout.render import write_pdf
 from cithare.music.score import Pitch
+from cithare.system import open_file
 
 
 def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
     if parser is None:
         parser = ArgumentParser(
-            prog="cithare", description="Chord zither score generator."
+            prog="cithare",
+            description="Chord zither score generator.",
+            epilog="Edit the configuration: cithare config --help.",
         )
     parser.add_argument(
         "score",
@@ -112,6 +115,11 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         help="let ties and rests merge into double-dotted values (default: "
         "one dot at most)",
     )
+    parser.add_argument(
+        "--open",
+        action="store_true",
+        help="open the PDF once written",
+    )
     return parser
 
 
@@ -129,6 +137,7 @@ def main(
     halve_durations: bool,
     no_measures: bool,
     double_dots: bool,
+    open_pdf: bool = False,
 ) -> None:
     """Read `score_path`, lay it out and write the PDF to `output`."""
     logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
@@ -157,12 +166,21 @@ def main(
         done.sheet.leftmost.name_with_octave if done.sheet.leftmost else "?",
         output,
     )
+    if open_pdf:
+        open_file(output)
 
 
 def run() -> None:
-    """Entry point of the `cithare` command (see pyproject.toml)."""
-    parser = get_argument_parser()
-    arguments = parser.parse_args()
+    """Entry point of the `cithare` command (see pyproject.toml); `cithare
+    config ...` edits the configuration (`cithare.configure`)."""
+    if sys.argv[1:2] == ["config"]:
+        configure.run(sys.argv[2:])
+        return
+    call_main(get_argument_parser().parse_args())
+
+
+def call_main(arguments: Namespace) -> None:
+    """`main` with parsed arguments."""
     main(
         arguments.score,
         arguments.output,
@@ -177,4 +195,5 @@ def run() -> None:
         arguments.halve_durations,
         arguments.no_measures,
         arguments.double_dots,
+        arguments.open,
     )

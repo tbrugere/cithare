@@ -3,9 +3,10 @@ from pathlib import Path
 import pytest
 
 from cithare import config
-from cithare.config import Config, ConfigError
+from cithare.config import Config, ConfigError, dump, load, parse, with_values
+from cithare.configure import run
 from cithare.layout.instrument import Instrument, Page
-from cithare.layout.units import to_mm
+from cithare.layout.units import Q_, mm, to_mm
 from cithare.music.score import Pitch
 
 
@@ -67,3 +68,28 @@ def test_chords() -> None:
         config.parse("instrument:\n  chords: C\n")
     with pytest.raises(config.ConfigError, match="not a note name"):
         config.parse("instrument:\n  chords: [H]\n")
+
+
+def test_angle_needs_a_unit() -> None:
+    with pytest.raises(ConfigError, match="not in a unit like"):
+        parse("instrument:\n  wall_angle: '5'\n")
+
+
+def test_dump_round_trip() -> None:
+    conf = with_values(
+        Config(), "instrument", {"string_spacing": "9.2 mm", "chords": ["C", "G"]}
+    )
+    assert parse(dump(conf)) == conf
+    assert "string_spacing: 9.2 mm" in dump(conf)
+    assert "chords: [C, G]" in dump(conf)
+
+
+def test_config_subcommand(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "c.yaml"
+    run(["--config", str(path), "--string-spacing", "9.2 mm", "--chords", "C, G D"])
+    conf = load(path)
+    assert conf.instrument.string_spacing == Q_(9.2, mm)
+    assert [c.name for c in conf.instrument.chords] == ["C", "G", "D"]
+    with pytest.raises(SystemExit):
+        run(["--config", str(path), "--wall-angle", "5"])
+    assert load(path) == conf

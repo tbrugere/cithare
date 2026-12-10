@@ -53,7 +53,7 @@ def _quantity(where: str, raw: object, like: pint.Quantity) -> pint.Quantity:
         q = ureg.Quantity(raw)
     except (pint.errors.PintError, ValueError) as e:
         raise ConfigError(f"{where}: cannot read {raw!r}: {e}") from e
-    if q.dimensionality != like.dimensionality:
+    if q.unitless or q.dimensionality != like.dimensionality:
         raise ConfigError(f"{where}: {raw!r} is not in a unit like {like.units}")
     return q
 
@@ -106,6 +106,57 @@ def parse(text: str) -> Config:
         instrument=_section("instrument", raw.get("instrument"), Instrument()),
         page=_section("page", raw.get("page"), Page()),
     )
+
+
+def with_values(conf: Config, section: str, raw: dict[str, object]) -> Config:
+    """`conf` with some keys of `section` ("instrument" or "page") changed,
+    written as in the file ("9 mm", "C4", [C, G])."""
+    if section not in ("instrument", "page"):
+        raise ConfigError(f"unknown section: {section}")
+    current = getattr(conf, section)
+    return replace(conf, **{section: _section(section, raw, current)})
+
+
+def values(conf: Config) -> dict[str, dict[str, object]]:
+    """Every key of `conf`, written as in the file."""
+    return {
+        name: {f.name: _written(getattr(part, f.name)) for f in fields(part)}
+        for name, part in (("instrument", conf.instrument), ("page", conf.page))
+    }
+
+
+def _written(value: object) -> object:
+    if isinstance(value, Pitch):
+        return value.name_with_octave
+    if isinstance(value, tuple):
+        return [_written(v) for v in value]
+    if isinstance(value, PitchClass):
+        return value.name
+    if isinstance(value, pint.Quantity):
+        unit = "degree" if value.units == ureg.degree else f"{value.units:~}"
+        return f"{value.magnitude:g} {unit}"
+    raise TypeError(f"cannot write {value!r}")
+
+
+def dump(conf: Config) -> str:
+    """`conf` as the file holds it: `parse(dump(conf)) == conf`."""
+    lines = []
+    for section, keys in values(conf).items():
+        lines.append(f"{section}:")
+        for key, value in keys.items():
+            text = (
+                f"[{', '.join(map(str, value))}]" if isinstance(value, list) else value
+            )
+            lines.append(f"  {key}: {text}")
+    return "\n".join(lines) + "\n"
+
+
+def save(conf: Config, path: Path | None = None) -> Path:
+    """Write `conf` to `path` (the default file if None); returns the path."""
+    path = path or default_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dump(conf))
+    return path
 
 
 def load(path: Path | None = None) -> Config:
