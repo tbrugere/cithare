@@ -22,10 +22,14 @@ pycairo has to build from source).
     uv run cithare song.abc out.pdf --halve-durations   # half-note beat read as quarter
     uv run cithare song.abc out.pdf --no-measures       # no bar lines, merge across them
     uv run cithare song.abc out.pdf --double-dots       # merges may give double dots
+    uv run cithare song.abc out.pdf --open              # open the PDF once written
+    uv run cithare config --string-spacing "9.2 mm"     # edit config.yaml; no option: print it
+    uv sync --extra gui && uv run cithare-gui           # Gooey window: score and config tabs
 
 Instrument geometry (lowest note, string spacing, wall angle, lowest string
-length) and page settings live in `~/.config/cithare/config.yaml`; format in
-`src/cithare/config.py`.
+length, chord groups) and page settings live in
+`$XDG_CONFIG_HOME/cithare/config.yaml` (default `~/.config/...`, macOS too);
+format in `src/cithare/config.py`, edited by `cithare config`.
 
 `src/cithare/glyphs/glyphs.json` is generated from the Bravura SMuFL font (OFL,
 see `src/cithare/glyphs/glyphs.json.LICENSE`) by `scripts/extract_glyphs.py`; the

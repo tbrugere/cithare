@@ -1,0 +1,69 @@
+"""A window over the command line (Gooey): `cithare-gui`.
+
+Two tabs: "partition" (the `cithare` command, the PDF opened at the end)
+and "config" (`cithare config`, prefilled with the current file). Gooey
+runs this module again without the window (`--ignore-gooey`) to do the
+work, and offers to edit and run again at the end.
+"""
+
+import shlex
+import sys
+
+from gooey import Gooey, GooeyParser
+
+import cithare
+from cithare import config, configure
+
+
+def get_argument_parser(parser: GooeyParser | None = None) -> GooeyParser:
+    """A GooeyParser: not an ArgumentParser, but used as one (it wraps
+    one)."""
+    if parser is None:
+        parser = GooeyParser(prog="cithare-gui", description="Partitions de cithare")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    score = commands.add_parser("partition", help="Make a score")
+    cithare.get_argument_parser(score)
+    _widgets(score, score="FileChooser", output="FileSaver", config="FileChooser")
+    score.set_defaults(open=True)
+
+    settings = commands.add_parser("config", help="Edit the configuration")
+    configure.get_argument_parser(settings)
+    _widgets(settings, config="FileChooser")
+    try:
+        current = config.values(config.load())
+    except (OSError, config.ConfigError):
+        current = config.values(config.Config())
+    settings.set_defaults(
+        **{
+            configure.dest(section, key): " ".join(value)
+            if isinstance(value := current[section][key], list)
+            else value
+            for section, key in configure.KEYS
+        }
+    )
+    return parser
+
+
+def _widgets(parser: object, **widgets: str) -> None:
+    """Gooey widgets of some arguments (file choosers): GooeyParser keeps
+    them by destination."""
+    if isinstance(parser, GooeyParser):
+        parser.widgets.update(widgets)
+
+
+@Gooey(
+    program_name="Cithare",
+    language="french",
+    target=f"{shlex.quote(sys.executable)} -u -m cithare.gui",
+    default_size=(760, 720),
+    navigation="TABBED",
+    show_success_modal=False,
+)
+def run() -> None:
+    """Entry point of `cithare-gui` (see pyproject.toml)."""
+    arguments = get_argument_parser().parse_args()
+    if arguments.command == "config":
+        configure.call_main(arguments)
+    else:
+        cithare.call_main(arguments)
