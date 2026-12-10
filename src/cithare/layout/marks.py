@@ -104,10 +104,10 @@ def link_point(
     the note heads and rests), and the line's direction in degrees,
     clockwise from the x axis.
 
-    The middle of that part; or, with `clear`, the point nearest to it
-    among `TICK_CANDIDATES` along it where a mark reaching `reach` (half
-    its length across the line, half its width along it) hits the fewest
-    obstacles."""
+    The middle of that part; or, with `clear`, the point nearest to it,
+    among `TICK_CANDIDATES` along it, where a mark reaching `reach` (half
+    its length across the line, half its width along it) hits nothing,
+    else the fewest obstacles."""
     pa, pb = (to_mm(a.x), to_mm(a.y)), (to_mm(b.x), to_mm(b.y))
     d = (pb[0] - pa[0], pb[1] - pa[1])
     if d == (0.0, 0.0):
@@ -122,16 +122,28 @@ def link_point(
     def at(t: float) -> Pt:
         return pa[0] + t * d[0], pa[1] + t * d[1]
 
+    # The middle first, then further and further on either side: the
+    # first that touches nothing wins, usually the middle itself.
+    step = (end - start) / TICK_CANDIDATES
     ts = [
-        start + (end - start) * (k + 0.5) / TICK_CANDIDATES
-        for k in range(TICK_CANDIDATES)
+        mid + sign * k * step
+        for k in range(TICK_CANDIDATES // 2 + 1)
+        for sign in (1, -1)
     ]
-    best = min(ts, key=lambda t: (clear.hits(at(t), angle, reach), abs(t - mid)))
-    return at(best), angle
+    best: tuple[int, float] | None = None
+    for t in ts[1:]:  # ts[0] == ts[1]: k = 0 twice
+        hits = clear.hits(at(t), angle, reach)
+        if hits == 0:
+            return at(t), angle
+        if best is None or hits < best[0]:
+            best = (hits, t)
+    assert best is not None
+    return at(best[1]), angle
 
 
-TICK_CANDIDATES = 15
-"""Positions tried along a link for a bar line or repeat sign."""
+TICK_CANDIDATES = 9
+"""Positions tried along a link for a bar line or repeat sign, evenly
+spread over its visible part."""
 
 
 @dataclass

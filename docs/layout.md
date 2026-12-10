@@ -302,10 +302,12 @@ couvrent tout le temps (les silences comblent les trous), donc une barre
 tombe au début d'un événement : elle va sur le segment qui arrive à cet
 événement. Une position proportionnelle au temps la mettrait donc
 toujours sur la tête de la note ; on la met sur la **partie visible** du
-segment, entre la tête (ou le silence) de départ et celle d'arrivée. Sur
-15 positions le long de cette partie, on garde celle qui touche le moins
-de choses (glyphes entiers avec hampes et crochets, libellés d'accord,
-autres segments), la plus proche du milieu à égalité ; un signe de
+segment, entre la tête (ou le silence) de départ et celle d'arrivée, **le
+plus près possible du milieu**. On essaie le milieu, puis de plus en
+plus loin de part et d'autre (9 positions au plus), et on garde la
+première qui ne touche rien : glyphes entiers avec hampes et crochets,
+libellés d'accord, autres segments. Sinon, celle qui touche le moins de
+choses, la plus proche du milieu à égalité. Un signe de
 reprise est testé sur toute sa largeur. Au milieu fixe, les traits
 touchaient une tête ou une hampe 14 fois sur 47 dans El Condor Pasa ;
 il n'en reste presque plus (2026-12-10). Pas de barre au début du
