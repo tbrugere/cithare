@@ -11,7 +11,7 @@ from cithare.system import default_output
 SCORE: dict[str, tuple[str, str]] = {
     "score": (
         "Partition",
-        "Fichier à lire : MusicXML, ABC, ou tout format que music21 sait lire",
+        "Fichier à lire : MusicXML ou ABC",
     ),
     "output": ("PDF", f"Fichier PDF à écrire (par défaut : {default_output()})"),
     "config": (
@@ -105,11 +105,9 @@ CONFIG: dict[str, tuple[str, str]] = {
 
 
 GROUPS = {
-    "positional arguments": "Fichiers",
-    "options": "Options",
-    "selection": "Sélection",
-    "key and chords": "Tonalité et accords",
-    "rhythm": "Rythme",
+    "score": "Partition",
+    "simplifications": "Simplifications",
+    "advanced": "Avancé",
     "instrument": "Instrument",
     "page": "Page",
 }

@@ -43,14 +43,15 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
             prog="cithare config",
             description="Edit the configuration: instrument and page.",
         )
-    parser.add_argument(
+    groups = {name: parser.add_argument_group(name) for name, _ in KEYS}
+    groups["advanced"] = parser.add_argument_group("advanced")
+    groups["advanced"].add_argument(
         "--config",
         type=Path,
         default=None,
         metavar="FILE",
         help=f"file to edit (default: {config.default_path()})",
     )
-    groups = {name: parser.add_argument_group(name) for name, _ in KEYS}
     for section, key in KEYS:
         groups[section].add_argument(
             option(section, key),
