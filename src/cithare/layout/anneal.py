@@ -60,7 +60,8 @@ class Energy:
 
 @dataclass(frozen=True)
 class Schedule:
-    moves_per_event: int = 300
+    moves_per_event: int = 150
+    """300 gave lines about 1 % shorter, in 1.5 times the time (2026-12-10)."""
     t_start: float = 5.0
     t_end: float = 0.02
     step_start: float = 8.0

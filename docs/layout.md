@@ -290,6 +290,23 @@ Autres choix :
 - Calcul en `float` (mm) dans `cithare.layout.geometry` ; tests de collision
   en O(n²) par position essayée.
 
+### Temps de calcul (2026-12-10)
+
+Avant ce réglage, le recuit prenait les deux tiers du temps (300 essais
+par note), la compaction le reste. Elle est rapide par remontée
+(0,1 ms) mais en fait des milliers : la disposition empilée de départ
+descend à 845 mm (Moon River) ou 1050 mm (Yesterday) pour une page qui
+s'arrête à 287 mm, et chaque pas est limité à 4,4 mm. Essais :
+
+- arrêter la compaction à 50 mm de la page et laisser le recuit finir :
+  3 morceaux sur 4 débordent, le recuit affine mais ne déplace pas un
+  morceau entier ;
+- de grands pas d'abord, divisés par deux à chaque passe jusqu'à 4,4 mm :
+  une seconde gagnée au mieux, mais Yesterday déborde, et plus les
+  premiers pas sont grands, pire c'est ;
+- 150 essais de recuit par note au lieu de 300 : 30 à 40 % de temps en
+  moins, mélodie environ 1 % plus longue. Retenu.
+
 ### Marques ajoutées après la mise en page (`cithare.layout.marks`)
 
 Les barres de mesure (et, plus bas, les reprises) se placent une fois les
