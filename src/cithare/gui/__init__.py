@@ -9,6 +9,7 @@ work, and offers to edit and run again at the end.
 import shlex
 import sys
 
+import wx
 from gooey import Gooey, GooeyParser
 
 import cithare
@@ -50,6 +51,18 @@ def _widgets(parser: object, **widgets: str) -> None:
     them by destination."""
     if isinstance(parser, GooeyParser):
         parser.widgets.update(widgets)
+
+
+class _LightApp(wx.App):
+    """Gooey sets light backgrounds but leaves the text to the system: in
+    macOS's dark mode, white on light grey. Light appearance throughout."""
+
+    def OnInit(self) -> bool:  # noqa: N802 (wx's name)
+        self.SetAppearance(wx.App.Appearance.Light)
+        return True
+
+
+wx.App = _LightApp  # ty: ignore[invalid-assignment]  # Gooey: wx.App(False)
 
 
 @Gooey(
