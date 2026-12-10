@@ -18,6 +18,7 @@ from gooey import Gooey, GooeyParser
 import cithare
 from cithare import config, configure
 from cithare.gui import labels
+from cithare.system import default_output
 
 
 def get_argument_parser(parser: GooeyParser | None = None) -> GooeyParser:
@@ -27,14 +28,20 @@ def get_argument_parser(parser: GooeyParser | None = None) -> GooeyParser:
         parser = GooeyParser(prog="cithare-gui", description="Partitions de cithare")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    score = commands.add_parser("partition", help="Faire une partition")
+    score = commands.add_parser(
+        "partition", prog="Partition", help="Faire une partition"
+    )
     cithare.get_argument_parser(score)
     labels.translate(score._actions, labels.SCORE)
     labels.translate_groups(score._action_groups)
     _widgets(score, score="FileChooser", output="FileSaver", config="FileChooser")
     score.set_defaults(open=True)
+    # Gooey leaves a positional's default out of its field.
+    score.options["output"] = {"initial_value": str(default_output())}
 
-    settings = commands.add_parser("config", help="Modifier la configuration")
+    settings = commands.add_parser(
+        "config", prog="Configuration", help="Modifier la configuration"
+    )
     configure.get_argument_parser(settings)
     labels.translate(settings._actions, labels.CONFIG)
     labels.translate_groups(settings._action_groups)
@@ -77,10 +84,14 @@ wx.App = _LightApp  # ty: ignore[invalid-assignment]  # Gooey: wx.App(False)
     program_name="Cithare",
     language="french",
     target=f"{shlex.quote(sys.executable)} -u -m cithare.gui",
-    default_size=(760, 720),
+    default_size=(760, 800),
     navigation="SIDEBAR",
     sidebar_title="Cithare",
     tabbed_groups=True,
+    # One field a row: with two, Gooey sizes a row by one field and cuts
+    # the longer help of the other.
+    required_cols=1,
+    optional_cols=1,
     show_success_modal=False,
 )
 def run() -> None:
