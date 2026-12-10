@@ -71,8 +71,8 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         default=None,
         metavar="N",
         help="transpose by N semitones, 0 to keep the key (default: the key "
-        "where the instrument plays the most chords, with the fewest minor "
-        "ones, nearest to the original)",
+        "with the fewest unplayable chords, sounding the shortest time, then "
+        "the lowest melody, nearest to the original)",
     )
     parser.add_argument(
         "--keep-sevenths",

@@ -1,0 +1,111 @@
+"""French labels and help of the window's fields, by argument
+destination. Gooey shows an argument's metavar as its label and its help
+under it; the command line keeps its own (English) ones."""
+
+from collections.abc import Iterable
+from typing import Any
+
+from cithare import config
+
+SCORE: dict[str, tuple[str, str]] = {
+    "score": (
+        "Partition",
+        "Fichier à lire : MusicXML, ABC, ou tout format que music21 sait lire",
+    ),
+    "output": ("PDF", "Fichier PDF à écrire"),
+    "config": (
+        "Configuration",
+        f"Instrument et page (par défaut : {config.default_path()} s'il "
+        "existe, sinon les valeurs intégrées)",
+    ),
+    "leftmost": (
+        "Corde de gauche",
+        "Note de la corde la plus à gauche de la feuille, ex. D4 (par "
+        "défaut : aussi grave que la note la plus aiguë le permet)",
+    ),
+    "part": ("Partie", "Partie qui porte la mélodie, à partir de 0"),
+    "measures": (
+        "Mesures",
+        "Mesures à garder, ex. 9-16, 9- ou -16, numérotées comme dans le "
+        "fichier (l'anacrouse est la 0)",
+    ),
+    "transpose": (
+        "Transposition",
+        "En demi-tons, ex. -2 (par défaut : la tonalité où le plus "
+        "d'accords sont jouables)",
+    ),
+    "keep_sevenths": (
+        "Garder les septièmes",
+        "Sinon, un accord de septième est joué comme l'accord simple",
+    ),
+    "keep_ties": (
+        "Garder les liaisons",
+        "Sinon, deux notes liées dans une mesure deviennent une seule note, "
+        "si une figure l'écrit",
+    ),
+    "keep_rests": (
+        "Garder les silences courts",
+        "Sinon, un silence d'au plus la moitié de la note d'avant est absorbé "
+        "par elle, et les silences du début sont enlevés",
+    ),
+    "no_simplify_rhythm": (
+        "Rythme tel qu'écrit",
+        "Garder les liaisons et les silences courts",
+    ),
+    "halve_durations": (
+        "Diviser les durées par deux",
+        "Pour une partition écrite à la blanche : lue à la noire, les "
+        "mesures regroupées par deux",
+    ),
+    "no_measures": (
+        "Sans barres de mesure",
+        "Les reprises restent ; liaisons et silences fusionnés par-dessus les barres",
+    ),
+    "double_dots": (
+        "Doubles points",
+        "Les fusions peuvent donner une figure doublement pointée (par "
+        "défaut : un point au plus)",
+    ),
+    "open": ("Ouvrir le PDF", "Ouvrir le PDF une fois écrit"),
+}
+
+CONFIG: dict[str, tuple[str, str]] = {
+    "config": (
+        "Fichier",
+        f"Fichier à modifier (par défaut : {config.default_path()})",
+    ),
+    "instrument__lowest_note": (
+        "Note la plus grave",
+        "Note de la corde la plus à gauche de l'instrument, ex. C4",
+    ),
+    "instrument__string_spacing": (
+        "Espacement des cordes",
+        "Entre deux cordes voisines, ex. 9 mm",
+    ),
+    "instrument__wall_angle": (
+        "Pente de la paroi",
+        "Angle avec l'horizontale de la paroi où butent les cordes, ex. 57 degree",
+    ),
+    "instrument__lowest_string_length": (
+        "Longueur de la corde la plus grave",
+        "Du pied de la corde à la paroi, ex. 477 mm",
+    ),
+    "instrument__chords": (
+        "Groupes d'accords",
+        "Fondamentales des groupes d'accords majeurs, ex. C G D A E F",
+    ),
+    "page__width": ("Largeur de la page", "ex. 210 mm"),
+    "page__height": ("Hauteur de la page", "ex. 297 mm"),
+    "page__first_string_x": (
+        "Marge de gauche",
+        "Du bord gauche de la page à la corde la plus à gauche, ex. 11.5 mm",
+    ),
+}
+
+
+def translate(actions: Iterable[Any], labels: dict[str, tuple[str, str]]) -> None:
+    """Set the label (metavar) and help of the `actions` found in
+    `labels`."""
+    for action in actions:
+        if action.dest in labels:
+            action.metavar, action.help = labels[action.dest]

@@ -14,6 +14,7 @@ from gooey import Gooey, GooeyParser
 
 import cithare
 from cithare import config, configure
+from cithare.gui import labels
 
 
 def get_argument_parser(parser: GooeyParser | None = None) -> GooeyParser:
@@ -23,13 +24,15 @@ def get_argument_parser(parser: GooeyParser | None = None) -> GooeyParser:
         parser = GooeyParser(prog="cithare-gui", description="Partitions de cithare")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    score = commands.add_parser("partition", help="Make a score")
+    score = commands.add_parser("partition", help="Faire une partition")
     cithare.get_argument_parser(score)
+    labels.translate(score._actions, labels.SCORE)
     _widgets(score, score="FileChooser", output="FileSaver", config="FileChooser")
     score.set_defaults(open=True)
 
-    settings = commands.add_parser("config", help="Edit the configuration")
+    settings = commands.add_parser("config", help="Modifier la configuration")
     configure.get_argument_parser(settings)
+    labels.translate(settings._actions, labels.CONFIG)
     _widgets(settings, config="FileChooser")
     try:
         current = config.values(config.load())
