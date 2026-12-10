@@ -22,7 +22,12 @@ from cithare.layout.compact import (
 )
 from cithare.layout.geometry import Rect, segment_hits_rect, segments_cross
 from cithare.layout.instrument import Sheet
-from cithare.layout.marks import annotation_parts, core_rect, symbol_rect
+from cithare.layout.marks import (
+    BAR_LENGTH,
+    annotation_parts,
+    core_rect,
+    symbol_rect,
+)
 from cithare.layout.placed import Layout
 from cithare.layout.text import ink_box
 from cithare.layout.units import Q_, mm, to_mm
@@ -285,13 +290,18 @@ def test_bar_lines_need_two_events() -> None:
     # Bars at the start and inside the last note: none drawn.
     layout = lay_out(Score("one", [d], bars=[Fraction(0), Fraction(1)]), Sheet())
     assert layout.bars == []
-    # Stacked notes: a horizontal bar line, halfway between the heads.
+    # Stacked notes: a horizontal bar line between the heads, clear of the
+    # lower note's stem (above its tip).
     layout = lay_out(Score("two", [d, d], bars=[Fraction(0), Fraction(2)]), Sheet())
     (bar,) = layout.bars
     space = to_mm(layout.staff_space)
     top, bottom = (core_rect(p, space) for p in layout.placed)
     assert bar.angle == pytest.approx(90)
-    assert to_mm(bar.y) == pytest.approx((top.bottom + bottom.top) / 2)
+    assert top.bottom < to_mm(bar.y) < bottom.top
+    x, y, half = to_mm(bar.x), to_mm(bar.y), BAR_LENGTH * space / 2
+    for p in layout.placed:
+        rect = symbol_rect(p, space)
+        assert not segment_hits_rect((x - half, y), (x + half, y), rect)
 
 
 def test_repeat_signs_and_ending_numbers() -> None:

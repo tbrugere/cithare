@@ -17,7 +17,13 @@ from dataclasses import dataclass
 
 from cithare.glyphs import smufl
 from cithare.glyphs.symbols import bbox, core_bbox
-from cithare.layout.geometry import Pt, Rect, bounding, segment_hits_rect
+from cithare.layout.geometry import (
+    Pt,
+    Rect,
+    bounding,
+    segment_hits_rect,
+    segments_cross,
+)
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Annotation, BarLine, ChordLabel, Placed
 from cithare.layout.text import Font, ink_box
@@ -87,41 +93,115 @@ def _exit(p: Pt, d: Pt, r: Rect) -> float:
     return 0.0 if t == math.inf else t
 
 
-def link_point(a: Placed, b: Placed, space: float) -> tuple[Pt, float]:
-    """Middle of the visible part of the line from `a` to `b` (outside the
-    note heads and rests), and the line's direction in degrees, clockwise
-    from the x axis."""
+def link_point(
+    a: Placed,
+    b: Placed,
+    space: float,
+    clear: "_TickObstacles | None" = None,
+    reach: tuple[float, float] = (0.0, 0.0),
+) -> tuple[Pt, float]:
+    """A point on the visible part of the line from `a` to `b` (outside
+    the note heads and rests), and the line's direction in degrees,
+    clockwise from the x axis.
+
+    The middle of that part; or, with `clear`, the point nearest to it
+    among `TICK_CANDIDATES` along it where a mark reaching `reach` (half
+    its length across the line, half its width along it) hits the fewest
+    obstacles."""
     pa, pb = (to_mm(a.x), to_mm(a.y)), (to_mm(b.x), to_mm(b.y))
     d = (pb[0] - pa[0], pb[1] - pa[1])
     if d == (0.0, 0.0):
         return pa, 90.0
     start = _exit(pa, d, core_rect(a, space))
     end = 1 - _exit(pb, (-d[0], -d[1]), core_rect(b, space))
-    t = (start + end) / 2 if start < end else 0.5
     angle = math.degrees(math.atan2(d[1], d[0]))
-    return (pa[0] + t * d[0], pa[1] + t * d[1]), angle
+    mid = (start + end) / 2 if start < end else 0.5
+    if clear is None or start >= end:
+        return (pa[0] + mid * d[0], pa[1] + mid * d[1]), angle
+
+    def at(t: float) -> Pt:
+        return pa[0] + t * d[0], pa[1] + t * d[1]
+
+    ts = [
+        start + (end - start) * (k + 0.5) / TICK_CANDIDATES
+        for k in range(TICK_CANDIDATES)
+    ]
+    best = min(ts, key=lambda t: (clear.hits(at(t), angle, reach), abs(t - mid)))
+    return at(best), angle
 
 
-def bar_lines(score: Score, placed: Sequence[Placed], space: float) -> list[BarLine]:
+TICK_CANDIDATES = 15
+"""Positions tried along a link for a bar line or repeat sign."""
+
+
+@dataclass
+class _TickObstacles:
+    """What a bar line or repeat sign should not touch: every glyph (with
+    stems and flags), every chord label, every line but its own."""
+
+    rects: list[Rect]
+    lines: list[tuple[Pt, Pt]]
+    own: int = -1
+    """Index in `lines` of the line the mark sits on."""
+
+    def hits(self, centre: Pt, angle: float, reach: tuple[float, float]) -> int:
+        across, along = reach
+        u = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        n = -u[1], u[0]
+        ticks = []
+        for k in (-1, 0, 1) if along > 0 else (0,):
+            cx, cy = centre[0] + k * along * u[0], centre[1] + k * along * u[1]
+            ticks.append(
+                (
+                    (cx - across * n[0], cy - across * n[1]),
+                    (cx + across * n[0], cy + across * n[1]),
+                )
+            )
+        box = bounding([p for t in ticks for p in t])
+        count = 0
+        for r in self.rects:
+            if not box.apart(r):
+                count += any(segment_hits_rect(p, q, r) for p, q in ticks)
+        for k, (a, b) in enumerate(self.lines):
+            if k != self.own and not box.apart(bounding([a, b])):
+                count += any(segments_cross(p, q, a, b) for p, q in ticks)
+        return count
+
+
+def bar_lines(
+    score: Score,
+    placed: Sequence[Placed],
+    space: float,
+    labels: Sequence[Rect] = (),
+) -> list[BarLine]:
     """A bar line for each bar between two events, on the line joining
     them; repeat signs instead where the score has some.
 
     Events fill the time, so a bar falls at the start of an event; it goes
-    on the line coming into that event, halfway along its visible part
-    (docs/layout.md). No plain bar line at the start, nor inside the last
-    event; a repeat sign there goes above the first event or below the
-    last.
+    on the line coming into that event, on its visible part, near the
+    middle where it touches nothing (glyphs, `labels`, other lines) if it
+    can (docs/layout.md). No plain bar line at the start, nor inside the
+    last event; a repeat sign there goes above the first event or below
+    the last.
     """
     offsets = score.offsets()
     end = score.duration
     starts = {r.offset for r in score.repeats if r.repeat is Repeat.START}
     ends = {r.offset for r in score.repeats if r.repeat is Repeat.END}
+    points = [(to_mm(p.x), to_mm(p.y)) for p in placed]
+    clear = _TickObstacles(
+        [symbol_rect(p, space) for p in placed] + list(labels),
+        list(itertools.pairwise(points)),
+    )
     result: list[BarLine] = []
     for offset in sorted({*score.bars, *starts, *ends}):
         flags = (offset in starts, offset in ends)
         i = bisect.bisect_left(offsets, offset)  # first event at or after it
         if offset > 0 and i < len(placed):
-            (x, y), angle = link_point(placed[i - 1], placed[i], space)
+            clear.own = i - 1
+            (x, y), angle = link_point(
+                placed[i - 1], placed[i], space, clear, _reach(flags, space)
+            )
         elif any(flags) and offset == 0:
             r = symbol_rect(placed[0], space)
             x, y, angle = to_mm(placed[0].x), r.top - _outside(flags, space), 90.0
@@ -132,6 +212,15 @@ def bar_lines(score: Score, placed: Sequence[Placed], space: float) -> list[BarL
             continue
         result.append(BarLine(Q_(x, mm), Q_(y, mm), angle, *flags))
     return result
+
+
+def _reach(flags: tuple[bool, bool], space: float) -> tuple[float, float]:
+    """Half length across the line, half width along it, of a bar line or
+    repeat sign."""
+    if not any(flags):
+        return BAR_LENGTH * space / 2, 0.0
+    halves = 2 if all(flags) else 1
+    return REPEAT_LENGTH * space / 2, halves * repeat_width(space) / 2
 
 
 def _outside(flags: tuple[bool, bool], space: float) -> float:

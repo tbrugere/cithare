@@ -705,7 +705,11 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
             chord_labels.append(
                 ChordLabel(chord.symbol, Q_(x + lx, mm), Q_(y + ly, mm))
             )
-    bars = bar_lines(score, placed, space)
+    label_boxes = [
+        ink_box(label.text, style.chord_font).shifted(to_mm(label.x), to_mm(label.y))
+        for label in chord_labels
+    ]
+    bars = bar_lines(score, placed, space, label_boxes)
     notes = annotations(
         score,
         sheet,

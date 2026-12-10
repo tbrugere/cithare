@@ -294,16 +294,21 @@ Autres choix :
 
 Les barres de mesure (et, plus bas, les reprises) se placent une fois les
 notes fixées ; elles ne déplacent jamais rien et n'entrent pas dans les
-tests de collision.
+tests de collision des notes.
 
 **Barres de mesure.** Un petit trait rouge en travers du segment de la
 mélodie, perpendiculaire à lui (`notation-cithare.md`). Les événements
 couvrent tout le temps (les silences comblent les trous), donc une barre
 tombe au début d'un événement : elle va sur le segment qui arrive à cet
 événement. Une position proportionnelle au temps la mettrait donc
-toujours sur la tête de la note ; on la met au **milieu de la partie
-visible** du segment, entre la tête (ou le silence) de départ et celle
-d'arrivée (hampes, crochets et points ignorés). Pas de barre au début du
+toujours sur la tête de la note ; on la met sur la **partie visible** du
+segment, entre la tête (ou le silence) de départ et celle d'arrivée. Sur
+15 positions le long de cette partie, on garde celle qui touche le moins
+de choses (glyphes entiers avec hampes et crochets, libellés d'accord,
+autres segments), la plus proche du milieu à égalité ; un signe de
+reprise est testé sur toute sa largeur. Au milieu fixe, les traits
+touchaient une tête ou une hampe 14 fois sur 47 dans El Condor Pasa ;
+il n'en reste presque plus (2026-12-10). Pas de barre au début du
 morceau, ni dans le dernier événement.
 
 **Reprises.** Elles ne sont pas dépliées : la partition est gravée telle
