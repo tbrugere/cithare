@@ -121,6 +121,9 @@ class Style:
     anneal: Schedule | None = field(default_factory=Schedule)
     """Simulated annealing after the compaction; None to skip it."""
     energy: Energy = field(default_factory=Energy)
+    bar_lines: bool = True
+    """Draw the bar lines (repeat signs are drawn anyway). The layout uses
+    the measures either way."""
     time_limit: float = 10.0
     """Seconds of sweeping before keeping the current (valid) layout."""
 
@@ -665,7 +668,7 @@ def lay_out(score: Score, sheet: Sheet, style: Style | None = None) -> Layout:
         ink_box(label.text, style.chord_font).shifted(to_mm(label.x), to_mm(label.y))
         for label in chord_labels
     ]
-    bars = bar_lines(score, placed, space, label_boxes)
+    bars = bar_lines(score, placed, space, label_boxes, plain=style.bar_lines)
     notes = annotations(
         score,
         sheet,

@@ -99,6 +99,12 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         help="halve every duration, for a score written with the half note "
         "as its beat; measures are paired to keep their length",
     )
+    parser.add_argument(
+        "--no-measures",
+        action="store_true",
+        help="draw no bar lines (repeat signs stay), and merge ties and "
+        "rests across them",
+    )
     return parser
 
 
@@ -114,6 +120,7 @@ def main(
     keep_ties: bool,
     keep_rests: bool,
     halve_durations: bool,
+    no_measures: bool,
 ) -> None:
     """Read `score_path`, lay it out and write the PDF to `output`."""
     logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
@@ -129,6 +136,7 @@ def main(
             keep_ties=keep_ties,
             keep_rests=keep_rests,
             halve=halve_durations,
+            no_measures=no_measures,
         )
     except (OSError, InputError, LayoutError, ValueError) as e:
         sys.exit(f"cithare: {e}")
@@ -158,4 +166,5 @@ def run() -> None:
         arguments.keep_ties or arguments.no_simplify_rhythm,
         arguments.keep_rests or arguments.no_simplify_rhythm,
         arguments.halve_durations,
+        arguments.no_measures,
     )

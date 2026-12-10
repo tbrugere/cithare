@@ -153,7 +153,20 @@ def test_note_off_the_sheet_is_an_error() -> None:
 
 def test_cli_end_to_end(tmp_path: Path) -> None:
     out = tmp_path / "tune.pdf"
-    main(DATA / "tune.abc", out, None, None, 0, None, None, False, False, False, False)
+    main(
+        DATA / "tune.abc",
+        out,
+        None,
+        None,
+        0,
+        None,
+        None,
+        False,
+        False,
+        False,
+        False,
+        False,
+    )
     assert out.read_bytes().startswith(b"%PDF")
 
 
@@ -175,6 +188,7 @@ def test_cli_measures(tmp_path: Path) -> None:
         False,
         False,
         False,
+        False,
     )
     assert out.read_bytes().startswith(b"%PDF")
     with pytest.raises(SystemExit, match="no measure 9-"):
@@ -186,6 +200,7 @@ def test_cli_measures(tmp_path: Path) -> None:
             0,
             MeasureRange(9, None),
             None,
+            False,
             False,
             False,
             False,
@@ -211,6 +226,7 @@ def test_cli_reports_errors(tmp_path: Path) -> None:
             0,
             None,
             None,
+            False,
             False,
             False,
             False,

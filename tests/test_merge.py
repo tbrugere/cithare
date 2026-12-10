@@ -166,3 +166,12 @@ def test_leading_rests_go() -> None:
 def test_all_rests_stay() -> None:
     melody: list[Event] = [Rest(Fraction(1))]
     assert drop_leading_rests(Score("r", melody)).melody == melody
+
+
+def test_across_bars_without_measures() -> None:
+    # A half note tied over the bar to a half note: a whole note, once the
+    # bar lines are not drawn.
+    melody: list[Event] = [tied(Fraction(2)), Note(Fraction(2), A)]
+    score = Score("b", melody, bars=[Fraction(0), Fraction(2)])
+    assert durations(simplify_rhythm(score)) == [2, 2]
+    assert durations(simplify_rhythm(score, bars=False)) == [4]

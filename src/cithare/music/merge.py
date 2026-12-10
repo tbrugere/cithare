@@ -18,23 +18,27 @@ from cithare.music.durations import written_value
 from cithare.music.score import Event, Note, Rest, Score
 
 
-def simplify_rhythm(score: Score, *, ties: bool = True, rests: bool = True) -> Score:
-    """Merge tied notes (`ties`) and short rests (`rests`). A rest held
-    into a note can let the notes tied to it merge too (an eighth tied to
-    a half note, then an eighth rest: a dotted half), so ties are merged
-    again after the rests."""
+def simplify_rhythm(
+    score: Score, *, ties: bool = True, rests: bool = True, bars: bool = True
+) -> Score:
+    """Merge tied notes (`ties`) and short rests (`rests`), not across bar
+    lines if `bars` (they are drawn). A rest held into a note can let the
+    notes tied to it merge too (an eighth tied to a half note, then an
+    eighth rest: a dotted half), so ties are merged again after the
+    rests."""
     if ties:
-        score = merge_ties(score)
+        score = merge_ties(score, bars=bars)
     if rests:
-        score = merge_rests(drop_leading_rests(score))
+        score = merge_rests(drop_leading_rests(score), bars=bars)
         if ties:
-            score = merge_ties(score)
+            score = merge_ties(score, bars=bars)
     return score
 
 
-def merge_ties(score: Score) -> Score:
-    """A note tied to the next one becomes one note with it."""
-    marks = _marks(score)
+def merge_ties(score: Score, *, bars: bool = True) -> Score:
+    """A note tied to the next one becomes one note with it (not across a
+    bar line if `bars`)."""
+    marks = _marks(score, bars=bars)
     melody: list[Event] = []
     time = Fraction(0)
     for event in score.melody:
@@ -62,12 +66,12 @@ REST_SHARE = Fraction(1, 2)
 tied together count as one."""
 
 
-def merge_rests(score: Score) -> Score:
+def merge_rests(score: Score, *, bars: bool = True) -> Score:
     """A rest at most `REST_SHARE` of the note before it (with the notes
     tied into it) is held into it: into the whole tied chain at once if a
     single value writes it all and nothing falls at its ties, else into
-    its last note."""
-    marks = _marks(score)
+    its last note. Not across a bar line if `bars`."""
+    marks = _marks(score, bars=bars)
     melody: list[Event] = []
     starts: list[Fraction] = []
     time = Fraction(0)
@@ -144,11 +148,11 @@ def _tied(event: Event) -> bool:
     return isinstance(event, Note) and event.tied_to_next
 
 
-def _marks(score: Score) -> set[Fraction]:
+def _marks(score: Score, *, bars: bool) -> set[Fraction]:
     """Offsets where something else than the melody happens: events there
-    must stay apart."""
+    must stay apart. Bar lines count if `bars`."""
     return {
-        *score.bars,
+        *(score.bars if bars else ()),
         *(c.offset for c in score.chords),
         *(r.offset for r in score.repeats),
         *(e.offset for e in score.endings),

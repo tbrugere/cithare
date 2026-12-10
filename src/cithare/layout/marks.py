@@ -185,6 +185,8 @@ def bar_lines(
     placed: Sequence[Placed],
     space: float,
     labels: Sequence[Rect] = (),
+    *,
+    plain: bool = True,
 ) -> list[BarLine]:
     """A bar line for each bar between two events, on the line joining
     them; repeat signs instead where the score has some.
@@ -192,9 +194,9 @@ def bar_lines(
     Events fill the time, so a bar falls at the start of an event; it goes
     on the line coming into that event, on its visible part, near the
     middle where it touches nothing (glyphs, `labels`, other lines) if it
-    can (docs/layout.md). No plain bar line at the start, nor inside the
-    last event; a repeat sign there goes above the first event or below
-    the last.
+    can (docs/layout.md). Repeat signs only, without `plain`. No plain bar
+    line at the start, nor inside the last event; a repeat sign there goes
+    above the first event or below the last.
     """
     offsets = score.offsets()
     end = score.duration
@@ -206,7 +208,8 @@ def bar_lines(
         list(itertools.pairwise(points)),
     )
     result: list[BarLine] = []
-    for offset in sorted({*score.bars, *starts, *ends}):
+    bars = score.bars if plain else []
+    for offset in sorted({*bars, *starts, *ends}):
         flags = (offset in starts, offset in ends)
         i = bisect.bisect_left(offsets, offset)  # first event at or after it
         if offset > 0 and i < len(placed):

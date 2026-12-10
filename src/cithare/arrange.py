@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from cithare.config import Config
-from cithare.layout.compact import LayoutError, lay_out
+from cithare.layout.compact import LayoutError, Style, lay_out
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Layout
 from cithare.music.halve import halve_durations
@@ -53,8 +53,10 @@ def arrange(
     keep_ties: bool = False,
     keep_rests: bool = False,
     halve: bool = False,
+    no_measures: bool = False,
 ) -> Arranged:
-    """Halve the durations if `halve` (`cithare.music.halve`), merge tied
+    """Halve the durations if `halve` (`cithare.music.halve`); with
+    `no_measures`, draw no bar lines and merge across them. Merge tied
     notes, and short rests into the note before (unless
     `keep_ties`, `keep_rests`; see `cithare.music.merge`), simplify
     sevenths (unless `keep_sevenths`), transpose by `semitones` or into
@@ -63,7 +65,10 @@ def arrange(
     LayoutError if no key tried fits."""
     if halve:
         score = halve_durations(score)
-    score = simplify_rhythm(score, ties=not keep_ties, rests=not keep_rests)
+    score = simplify_rhythm(
+        score, ties=not keep_ties, rests=not keep_rests, bars=not no_measures
+    )
+    style = Style(bar_lines=not no_measures)
     if not keep_sevenths:
         score = simplify_chords(score)
     groups = conf.instrument.chords
@@ -83,7 +88,7 @@ def arrange(
         low = leftmost or min(n.pitch for n in shifted.notes())
         sheet = Sheet(conf.instrument, conf.page, leftmost=low)
         try:
-            layout = lay_out(shifted, sheet)
+            layout = lay_out(shifted, sheet, style)
         except LayoutError as e:
             if len(keys) > 1:
                 log.info("transposed by %+d: %s", key.semitones, e)
