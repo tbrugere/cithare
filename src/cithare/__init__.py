@@ -42,7 +42,8 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         default=None,
         metavar="PITCH",
         help="pitch of the sheet's leftmost string, e.g. D4 "
-        "(default: the lowest note of the score)",
+        "(default: as low as the highest note, on the sheet's rightmost "
+        "string, allows)",
     )
     parser.add_argument(
         "--part",

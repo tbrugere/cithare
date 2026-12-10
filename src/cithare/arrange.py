@@ -63,7 +63,8 @@ def arrange(
     `keep_ties`, `keep_rests`; see `cithare.music.merge`), simplify
     sevenths (unless `keep_sevenths`), transpose by `semitones` or into
     the best key whose layout fits (None), lay out. The leftmost string is
-    `leftmost`, or the lowest note. Logs what the player must do. Raises
+    `leftmost`, or as low as the highest note allows (`_leftmost`). Logs
+    what the player must do. Raises
     LayoutError if no key tried fits."""
     if halve:
         score = halve_durations(score)
@@ -91,7 +92,7 @@ def arrange(
     error: LayoutError | None = None
     for key in keys[:MAX_KEYS]:
         shifted = transpose(score, key.semitones) if key.semitones else score
-        low = leftmost or min(n.pitch for n in shifted.notes())
+        low = leftmost or _leftmost(shifted, conf)
         sheet = Sheet(conf.instrument, conf.page, leftmost=low)
         try:
             layout = lay_out(shifted, sheet, style)
@@ -104,6 +105,18 @@ def arrange(
         return Arranged(shifted, sheet, layout, key)
     assert error is not None
     raise error
+
+
+def _leftmost(score: Score, conf: Config) -> Pitch:
+    """The sheet's leftmost string by default: the highest note on the
+    rightmost string of the sheet, so that the sheet sits as far left on
+    the instrument as it can (not past its lowest string). The notes get
+    no more room (each string keeps its length), but the top left of the
+    page, under longer unused strings, is less cut: room for the title."""
+    lowest = conf.instrument.lowest_note
+    strings = Sheet(conf.instrument, conf.page, leftmost=lowest).string_count()
+    high = max(n.pitch.midi for n in score.notes())
+    return Pitch(max(lowest.midi, high - (strings - 1)))
 
 
 def _fits(score: Score, conf: Config, leftmost: Pitch | None) -> Callable[[int], bool]:
