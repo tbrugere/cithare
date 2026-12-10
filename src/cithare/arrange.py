@@ -1,5 +1,5 @@
 """From a score as read to a laid out sheet the instrument can play:
-chords simplified, key chosen, layout.
+chords simplified, key chosen, layout, chord box.
 
 The key comes from `cithare.music.transpose`, which ranks the keys by
 their chords. A key whose melody does not fit on the page is worthless
@@ -9,12 +9,14 @@ keys are laid out in their rank order, and the first that fits wins.
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from cithare.config import Config
 from cithare.layout.compact import LayoutError, Style, lay_out
 from cithare.layout.instrument import Sheet
+from cithare.layout.legend import legend_entries, place_legend
 from cithare.layout.placed import Layout
+from cithare.layout.units import to_mm
 from cithare.music.halve import halve_durations
 from cithare.music.merge import simplify_rhythm
 from cithare.music.score import Chord, ChordKind, Pitch, Score
@@ -102,21 +104,37 @@ def arrange(
             error = error or e
             continue
         _report(key)
+        entries = legend_entries(
+            [c.chord for c in shifted.chords], groups, key.playability
+        )
+        legend = place_legend(
+            entries,
+            layout,
+            to_mm(style.header),
+            to_mm(sheet.page.height) - to_mm(style.footer),
+        )
+        layout = replace(layout, legend=legend)
         return Arranged(shifted, sheet, layout, key)
     assert error is not None
     raise error
 
 
+RIGHT_MARGIN = 1
+"""Strings left free right of the highest note: the last one is at the
+page's edge, with no room for a flag or a chord label."""
+
+
 def _leftmost(score: Score, conf: Config) -> Pitch:
     """The sheet's leftmost string by default: the highest note on the
-    rightmost string of the sheet, so that the sheet sits as far left on
-    the instrument as it can (not past its lowest string). The notes get
+    rightmost string of the sheet (but `RIGHT_MARGIN`), so that the sheet
+    sits as far left on the instrument as it can (not past its lowest
+    string). The notes get
     no more room (each string keeps its length), but the top left of the
     page, under longer unused strings, is less cut: room for the title."""
     lowest = conf.instrument.lowest_note
     strings = Sheet(conf.instrument, conf.page, leftmost=lowest).string_count()
     high = max(n.pitch.midi for n in score.notes())
-    return Pitch(max(lowest.midi, high - (strings - 1)))
+    return Pitch(max(lowest.midi, high - (strings - 1 - RIGHT_MARGIN)))
 
 
 def _fits(score: Score, conf: Config, leftmost: Pitch | None) -> Callable[[int], bool]:
