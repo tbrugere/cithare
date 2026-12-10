@@ -15,7 +15,7 @@ from cithare.input.reader import InputError, read_score
 from cithare.layout.compact import LayoutError
 from cithare.layout.render import write_pdf
 from cithare.music.score import Pitch
-from cithare.system import open_file
+from cithare.system import default_output, open_file
 
 
 def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
@@ -33,7 +33,13 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         type=Path,
         help="score to read: MusicXML, ABC, or any format music21 reads",
     )
-    parser.add_argument("output", type=Path, help="PDF file to write")
+    parser.add_argument(
+        "output",
+        type=Path,
+        nargs="?",
+        default=default_output(),
+        help=f"PDF file to write (default: {default_output()})",
+    )
     parser.add_argument(
         "--config",
         type=Path,

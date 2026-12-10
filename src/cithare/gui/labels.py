@@ -6,13 +6,14 @@ from collections.abc import Iterable
 from typing import Any
 
 from cithare import config
+from cithare.system import default_output
 
 SCORE: dict[str, tuple[str, str]] = {
     "score": (
         "Partition",
         "Fichier à lire : MusicXML, ABC, ou tout format que music21 sait lire",
     ),
-    "output": ("PDF", "Fichier PDF à écrire"),
+    "output": ("PDF", f"Fichier PDF à écrire (par défaut : {default_output()})"),
     "config": (
         "Configuration",
         f"Instrument et page (par défaut : {config.default_path()} s'il "

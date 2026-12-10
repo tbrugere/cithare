@@ -13,6 +13,7 @@ pycairo has to build from source).
     uv run ty check
     uv run ruff check . && uv run ruff format .
     uv run cithare tests/data/tune.abc out.pdf     # ABC, MusicXML, ...
+    uv run cithare tests/data/tune.abc             # writes /tmp/partition.pdf
     uv run cithare score.musicxml out.pdf --leftmost D4 --config my.yaml --part 1
     uv run cithare song.abc verse.pdf --measures 9-16   # one verse (also 9-, -16)
     uv run cithare song.abc out.pdf --transpose -2      # default: best key for the chords
