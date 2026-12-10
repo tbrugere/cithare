@@ -105,6 +105,12 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         help="draw no bar lines (repeat signs stay), and merge ties and "
         "rests across them",
     )
+    parser.add_argument(
+        "--double-dots",
+        action="store_true",
+        help="let ties and rests merge into double-dotted values (default: "
+        "one dot at most)",
+    )
     return parser
 
 
@@ -121,6 +127,7 @@ def main(
     keep_rests: bool,
     halve_durations: bool,
     no_measures: bool,
+    double_dots: bool,
 ) -> None:
     """Read `score_path`, lay it out and write the PDF to `output`."""
     logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
@@ -137,6 +144,7 @@ def main(
             keep_rests=keep_rests,
             halve=halve_durations,
             no_measures=no_measures,
+            double_dots=double_dots,
         )
     except (OSError, InputError, LayoutError, ValueError) as e:
         sys.exit(f"cithare: {e}")
@@ -167,4 +175,5 @@ def run() -> None:
         arguments.keep_rests or arguments.no_simplify_rhythm,
         arguments.halve_durations,
         arguments.no_measures,
+        arguments.double_dots,
     )

@@ -101,7 +101,9 @@ def test_tied_notes_count_as_one_for_rests() -> None:
         Note(Fraction(2), A),
         Rest(Fraction(1)),
     ]
-    assert durations(merge_rests(Score("t", melody))) == [Fraction(7, 2)]
+    assert durations(merge_rests(Score("t", melody), max_dots=2)) == [Fraction(7, 2)]
+    # With one dot at most, the rest goes into the half note: a dotted half.
+    assert durations(merge_rests(Score("t", melody))) == [Fraction(1, 2), 3]
     # A whole note tied to a quarter, then a quarter rest: a dotted whole.
     melody = [tied(Fraction(4)), Note(Fraction(1), A), Rest(Fraction(1))]
     assert durations(merge_rests(Score("w", melody))) == [6]

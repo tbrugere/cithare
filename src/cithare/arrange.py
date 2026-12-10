@@ -54,9 +54,11 @@ def arrange(
     keep_rests: bool = False,
     halve: bool = False,
     no_measures: bool = False,
+    double_dots: bool = False,
 ) -> Arranged:
     """Halve the durations if `halve` (`cithare.music.halve`); with
     `no_measures`, draw no bar lines and merge across them. Merge tied
+    (into double-dotted values too if `double_dots`)
     notes, and short rests into the note before (unless
     `keep_ties`, `keep_rests`; see `cithare.music.merge`), simplify
     sevenths (unless `keep_sevenths`), transpose by `semitones` or into
@@ -66,7 +68,11 @@ def arrange(
     if halve:
         score = halve_durations(score)
     score = simplify_rhythm(
-        score, ties=not keep_ties, rests=not keep_rests, bars=not no_measures
+        score,
+        ties=not keep_ties,
+        rests=not keep_rests,
+        bars=not no_measures,
+        max_dots=2 if double_dots else 1,
     )
     style = Style(bar_lines=not no_measures)
     if not keep_sevenths:

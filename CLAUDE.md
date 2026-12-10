@@ -21,6 +21,7 @@ pycairo has to build from source).
     uv run cithare song.abc out.pdf --no-simplify-rhythm  # both of the above
     uv run cithare song.abc out.pdf --halve-durations   # half-note beat read as quarter
     uv run cithare song.abc out.pdf --no-measures       # no bar lines, merge across them
+    uv run cithare song.abc out.pdf --double-dots       # merges may give double dots
 
 Instrument geometry (lowest note, string spacing, wall angle, lowest string
 length) and page settings live in `~/.config/cithare/config.yaml`; format in

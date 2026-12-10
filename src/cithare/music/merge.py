@@ -6,8 +6,8 @@ string is plucked once, and one glyph takes less room than two.
   player does not read beats.
 - A short rest after a longer note: the string rings on anyway.
 
-Two events merge only when a single (maybe dotted) value writes their
-total, and nothing falls between them: a bar line, a chord change, a
+Two events merge only when a single value, with at most one dot unless
+asked, writes their total, and nothing falls between them: a bar line, a chord change, a
 repeat sign, an ending, a jump.
 """
 
@@ -19,23 +19,28 @@ from cithare.music.score import Event, Note, Rest, Score
 
 
 def simplify_rhythm(
-    score: Score, *, ties: bool = True, rests: bool = True, bars: bool = True
+    score: Score,
+    *,
+    ties: bool = True,
+    rests: bool = True,
+    bars: bool = True,
+    max_dots: int = 1,
 ) -> Score:
     """Merge tied notes (`ties`) and short rests (`rests`), not across bar
     lines if `bars` (they are drawn). A rest held into a note can let the
     notes tied to it merge too (an eighth tied to a half note, then an
     eighth rest: a dotted half), so ties are merged again after the
-    rests."""
+    rests. A merged value has at most `max_dots` dots."""
     if ties:
-        score = merge_ties(score, bars=bars)
+        score = merge_ties(score, bars=bars, max_dots=max_dots)
     if rests:
-        score = merge_rests(drop_leading_rests(score), bars=bars)
+        score = merge_rests(drop_leading_rests(score), bars=bars, max_dots=max_dots)
         if ties:
-            score = merge_ties(score, bars=bars)
+            score = merge_ties(score, bars=bars, max_dots=max_dots)
     return score
 
 
-def merge_ties(score: Score, *, bars: bool = True) -> Score:
+def merge_ties(score: Score, *, bars: bool = True, max_dots: int = 1) -> Score:
     """A note tied to the next one becomes one note with it (not across a
     bar line if `bars`)."""
     marks = _marks(score, bars=bars)
@@ -48,7 +53,7 @@ def merge_ties(score: Score, *, bars: bool = True) -> Score:
             and last.tied_to_next
             and isinstance(event, Note)
             and time not in marks
-            and _writable(last.duration + event.duration)
+            and _writable(last.duration + event.duration, max_dots)
         ):
             melody[-1] = replace(
                 last,
@@ -66,7 +71,7 @@ REST_SHARE = Fraction(1, 2)
 tied together count as one."""
 
 
-def merge_rests(score: Score, *, bars: bool = True) -> Score:
+def merge_rests(score: Score, *, bars: bool = True, max_dots: int = 1) -> Score:
     """A rest at most `REST_SHARE` of the note before it (with the notes
     tied into it) is held into it: into the whole tied chain at once if a
     single value writes it all and nothing falls at its ties, else into
@@ -77,7 +82,7 @@ def merge_rests(score: Score, *, bars: bool = True) -> Score:
     time = Fraction(0)
     for event in score.melody:
         merged = (
-            _with_rest(melody, starts, event, marks)
+            _with_rest(melody, starts, event, marks, max_dots)
             if isinstance(event, Rest) and time not in marks
             else None
         )
@@ -123,7 +128,11 @@ def drop_leading_rests(score: Score) -> Score:
 
 
 def _with_rest(
-    melody: list[Event], starts: list[Fraction], rest: Rest, marks: set[Fraction]
+    melody: list[Event],
+    starts: list[Fraction],
+    rest: Rest,
+    marks: set[Fraction],
+    max_dots: int,
 ) -> tuple[int, Note] | None:
     """Where (index of its first event) and what the note that `rest`
     merges into becomes, if it does."""
@@ -137,9 +146,9 @@ def _with_rest(
     if rest.duration > held * REST_SHARE:
         return None
     free = not any(t in marks for t in starts[first + 1 :])
-    if free and _writable(held + rest.duration):
+    if free and _writable(held + rest.duration, max_dots):
         return first, replace(last, duration=held + rest.duration)
-    if _writable(last.duration + rest.duration):
+    if _writable(last.duration + rest.duration, max_dots):
         return len(melody) - 1, replace(last, duration=last.duration + rest.duration)
     return None
 
@@ -160,9 +169,10 @@ def _marks(score: Score, *, bars: bool) -> set[Fraction]:
     }
 
 
-def _writable(duration: Fraction) -> bool:
+def _writable(duration: Fraction, max_dots: int) -> bool:
+    """Whether one value with at most `max_dots` dots writes `duration`."""
     try:
-        written_value(duration)
+        _, dots = written_value(duration)
     except ValueError:
         return False
-    return True
+    return dots <= max_dots
