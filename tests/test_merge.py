@@ -1,6 +1,11 @@
 from fractions import Fraction
 
-from cithare.music.merge import merge_rests, merge_ties, simplify_rhythm
+from cithare.music.merge import (
+    drop_leading_rests,
+    merge_rests,
+    merge_ties,
+    simplify_rhythm,
+)
 from cithare.music.score import (
     Chord,
     ChordChange,
@@ -132,3 +137,32 @@ def test_no_chain_merge_across_a_chord() -> None:
     chord = ChordChange(Fraction(1, 2), Chord(PitchClass.parse("D")))
     merged = merge_rests(Score("c", melody, chords=[chord]))
     assert durations(merged) == [Fraction(1, 2), 3]
+
+
+def test_leading_rests_go() -> None:
+    # 3/4 with a 3-beat rest then a pickup quarter: the rests go, the
+    # chord set at 0 moves to the pickup, the chord of the rests' end too
+    # (the later one wins), bars before the note go.
+    d, g = (Chord(PitchClass.parse(n)) for n in ("D", "G"))
+    melody: list[Event] = [
+        Rest(Fraction(2)),
+        Rest(Fraction(1)),
+        Note(Fraction(1), A),
+        Note(Fraction(3), A),
+    ]
+    score = Score(
+        "p",
+        melody,
+        chords=[ChordChange(Fraction(0), d), ChordChange(Fraction(1), g)],
+        bars=[Fraction(0), Fraction(3), Fraction(4)],
+    )
+    dropped = drop_leading_rests(score)
+    assert durations(dropped) == [1, 3]
+    assert dropped.chords == [ChordChange(Fraction(0), g)]
+    assert dropped.bars == [Fraction(0), Fraction(1)]
+    dropped.validate()
+
+
+def test_all_rests_stay() -> None:
+    melody: list[Event] = [Rest(Fraction(1))]
+    assert drop_leading_rests(Score("r", melody)).melody == melody

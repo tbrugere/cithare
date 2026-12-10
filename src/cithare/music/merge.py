@@ -26,7 +26,7 @@ def simplify_rhythm(score: Score, *, ties: bool = True, rests: bool = True) -> S
     if ties:
         score = merge_ties(score)
     if rests:
-        score = merge_rests(score)
+        score = merge_rests(drop_leading_rests(score))
         if ties:
             score = merge_ties(score)
     return score
@@ -86,6 +86,36 @@ def merge_rests(score: Score) -> Score:
             melody.append(note)
         time += event.duration
     return replace(score, melody=melody)
+
+
+def drop_leading_rests(score: Score) -> Score:
+    """Without the rests before the first note: the first bar line implies
+    them. Everything moves back by their length; a chord set during them
+    goes to the first note, bars in them go, other marks in them go to the
+    start."""
+    first = 0  # index of the first note
+    while first < len(score.melody) and isinstance(score.melody[first], Rest):
+        first += 1
+    if first in (0, len(score.melody)):
+        return score
+    lead = sum((e.duration for e in score.melody[:first]), Fraction(0))
+
+    def back(offset: Fraction) -> Fraction:
+        return max(Fraction(0), offset - lead)
+
+    moved = [replace(c, offset=back(c.offset)) for c in score.chords]
+    at_start = [c for c in moved if c.offset == 0]
+    # Of the chords pulled to the start, the last one is the one heard.
+    chords = at_start[-1:] + [c for c in moved if c.offset > 0]
+    return replace(
+        score,
+        melody=score.melody[first:],
+        chords=chords,
+        bars=[b - lead for b in score.bars if b >= lead],
+        repeats=[replace(r, offset=back(r.offset)) for r in score.repeats],
+        endings=[replace(e, offset=back(e.offset)) for e in score.endings],
+        navigation=[replace(n, offset=back(n.offset)) for n in score.navigation],
+    )
 
 
 def _with_rest(
