@@ -15,6 +15,7 @@ pycairo has to build from source).
     uv run cithare tests/data/tune.abc out.pdf     # ABC, MusicXML, ...
     uv run cithare score.musicxml out.pdf --leftmost D4 --config my.yaml --part 1
     uv run cithare song.abc verse.pdf --measures 9-16   # one verse (also 9-, -16)
+    uv run cithare song.abc out.pdf --transpose -2      # default: best key for the chords
 
 Instrument geometry (lowest note, string spacing, wall angle, lowest string
 length) and page settings live in `~/.config/cithare/config.yaml`; format in

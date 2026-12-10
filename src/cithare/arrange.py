@@ -1,0 +1,115 @@
+"""From a score as read to a laid out sheet the instrument can play:
+chords simplified, key chosen, layout.
+
+The key comes from `cithare.music.transpose`, which ranks the keys by
+their chords. A key whose melody does not fit on the page is worthless
+(no output at all), while an unplayable chord only gets a warning: so the
+keys are laid out in their rank order, and the first that fits wins.
+"""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from cithare.config import Config
+from cithare.layout.compact import LayoutError, lay_out
+from cithare.layout.instrument import Sheet
+from cithare.layout.placed import Layout
+from cithare.music.score import Pitch, Score
+from cithare.music.transpose import (
+    Transposition,
+    lowered_string,
+    playability,
+    simplify_chords,
+    transpose,
+    transpositions,
+)
+
+log = logging.getLogger(__name__)
+
+MAX_KEYS = 4
+"""Keys laid out at most before giving up: a layout that overflows takes
+seconds."""
+
+
+@dataclass(frozen=True)
+class Arranged:
+    score: Score
+    """Transposed, chords simplified unless asked not to."""
+    sheet: Sheet
+    layout: Layout
+    transposition: Transposition
+
+
+def arrange(
+    score: Score,
+    conf: Config,
+    *,
+    leftmost: Pitch | None = None,
+    semitones: int | None = None,
+    keep_sevenths: bool = False,
+) -> Arranged:
+    """Simplify sevenths (unless `keep_sevenths`), transpose by `semitones`
+    or into the best key whose layout fits (None), lay out. The leftmost
+    string is `leftmost`, or the lowest note. Logs what the player must do.
+    Raises LayoutError if no key tried fits."""
+    if not keep_sevenths:
+        score = simplify_chords(score)
+    groups = conf.instrument.chords
+    if semitones is None:
+        keys = transpositions(score, groups, _fits(score, conf, leftmost))
+        if not keys:
+            log.warning("no transposition fits the melody on the strings")
+    else:
+        keys = []
+    if not keys:
+        shift = semitones or 0
+        chords = [c.chord + shift for c in score.chords]
+        keys = [Transposition(shift, playability(chords, groups))]
+    error: LayoutError | None = None
+    for key in keys[:MAX_KEYS]:
+        shifted = transpose(score, key.semitones) if key.semitones else score
+        low = leftmost or min(n.pitch for n in shifted.notes())
+        sheet = Sheet(conf.instrument, conf.page, leftmost=low)
+        try:
+            layout = lay_out(shifted, sheet)
+        except LayoutError as e:
+            if len(keys) > 1:
+                log.info("transposed by %+d: %s", key.semitones, e)
+            error = error or e
+            continue
+        _report(key)
+        return Arranged(shifted, sheet, layout, key)
+    assert error is not None
+    raise error
+
+
+def _fits(score: Score, conf: Config, leftmost: Pitch | None) -> Callable[[int], bool]:
+    """Whether the melody shifted by some semitones fits on the strings:
+    not below the instrument (or `leftmost`), within the page width."""
+    notes = [n.pitch.midi for n in score.notes()]
+    low, high = min(notes), max(notes)
+    lowest = conf.instrument.lowest_note
+    strings = Sheet(conf.instrument, conf.page, leftmost=lowest).string_count()
+    floor = (leftmost or lowest).midi
+
+    def fits(shift: int) -> bool:
+        first = leftmost.midi if leftmost is not None else low + shift
+        return low + shift >= floor and high + shift < first + strings
+
+    return fits
+
+
+def _report(t: Transposition) -> None:
+    p = t.playability
+    if t.semitones:
+        log.info("transposed by %+d semitones", t.semitones)
+    for minor in p.minors:
+        before, after = lowered_string(minor)
+        log.info("%s: lower the %s string to %s", minor.symbol, before, after)
+    if p.both:
+        names = ", ".join(r.name for r in p.both)
+        log.warning("%s used both major and minor: retune during the piece", names)
+    if p.unplayable:
+        names = ", ".join(c.symbol for c in p.unplayable)
+        log.warning("not on the instrument: %s", names)

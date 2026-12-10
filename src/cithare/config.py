@@ -11,6 +11,7 @@ parsed by Pint:
       string_spacing: 9 mm
       wall_angle: 57 degree        # from the horizontal
       lowest_string_length: 477 mm
+      chords: [C, G, D, A, E, F]   # roots of the major chord groups
     page:
       width: 210 mm
       height: 297 mm
@@ -27,7 +28,7 @@ import yaml
 
 from cithare.layout.instrument import Instrument, Page
 from cithare.layout.units import ureg
-from cithare.music.score import Pitch
+from cithare.music.score import Pitch, PitchClass
 
 
 class ConfigError(ValueError):
@@ -57,6 +58,15 @@ def _quantity(where: str, raw: object, like: pint.Quantity) -> pint.Quantity:
     return q
 
 
+def _chords(where: str, raw: object) -> tuple[PitchClass, ...]:
+    if not isinstance(raw, list) or not raw:
+        raise ConfigError(f"{where}: expected a list of chord roots, e.g. [C, G, D]")
+    try:
+        return tuple(PitchClass.parse(str(name)) for name in raw)
+    except ValueError as e:
+        raise ConfigError(f"{where}: {e}") from e
+
+
 def _section[T: (Instrument, Page)](name: str, raw: object, default: T) -> T:
     if raw is None:
         return default
@@ -71,7 +81,9 @@ def _section[T: (Instrument, Page)](name: str, raw: object, default: T) -> T:
                 f"{where}: unknown key (known: {', '.join(sorted(known))})"
             )
         current = getattr(default, key)
-        if isinstance(current, Pitch):
+        if key == "chords":
+            changes[key] = _chords(where, value)
+        elif isinstance(current, Pitch):
             try:
                 changes[key] = Pitch.parse(str(value))
             except ValueError as e:

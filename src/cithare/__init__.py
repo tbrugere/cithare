@@ -9,10 +9,10 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from cithare import config
+from cithare.arrange import arrange
 from cithare.input.measures import MeasureRange
 from cithare.input.reader import InputError, read_score
-from cithare.layout.compact import LayoutError, lay_out
-from cithare.layout.instrument import Sheet
+from cithare.layout.compact import LayoutError
 from cithare.layout.render import write_pdf
 from cithare.music.score import Pitch
 
@@ -61,6 +61,20 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         "from 1 as in the file, a pickup being 0; repeats are not expanded "
         "(default: all)",
     )
+    parser.add_argument(
+        "--transpose",
+        type=int,
+        default=None,
+        metavar="N",
+        help="transpose by N semitones, 0 to keep the key (default: the key "
+        "where the instrument plays the most chords, with the fewest minor "
+        "ones, nearest to the original)",
+    )
+    parser.add_argument(
+        "--keep-sevenths",
+        action="store_true",
+        help="write seventh chords as such (default: as plain triads, G7 as G)",
+    )
     return parser
 
 
@@ -71,24 +85,29 @@ def main(
     leftmost: Pitch | None,
     part: int,
     measures: MeasureRange | None,
+    transpose: int | None,
+    keep_sevenths: bool,
 ) -> None:
     """Read `score_path`, lay it out and write the PDF to `output`."""
     logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
     try:
         conf = config.load(config_path)
         score = read_score(score_path, part, measures)
-        if leftmost is None:
-            leftmost = min(n.pitch for n in score.notes())
-        sheet = Sheet(conf.instrument, conf.page, leftmost=leftmost)
-        layout = lay_out(score, sheet)
+        done = arrange(
+            score,
+            conf,
+            leftmost=leftmost,
+            semitones=transpose,
+            keep_sevenths=keep_sevenths,
+        )
     except (OSError, InputError, LayoutError, ValueError) as e:
         sys.exit(f"cithare: {e}")
-    write_pdf(output, sheet, layout, score.title)
+    write_pdf(output, done.sheet, done.layout, done.score.title)
     logging.info(
         "%s: %d events, leftmost string %s, wrote %s",
-        score.title,
-        len(score.melody),
-        leftmost.name_with_octave,
+        done.score.title,
+        len(done.score.melody),
+        done.sheet.leftmost.name_with_octave if done.sheet.leftmost else "?",
         output,
     )
 
@@ -104,4 +123,6 @@ def run() -> None:
         arguments.leftmost,
         arguments.part,
         arguments.measures,
+        arguments.transpose,
+        arguments.keep_sevenths,
     )

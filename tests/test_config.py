@@ -58,3 +58,12 @@ def test_load_file_error_names_the_file(tmp_path: Path) -> None:
     f.write_text("instrument:\n  string_spacing: 9\n")
     with pytest.raises(ConfigError, match=r"c\.yaml"):
         config.load(f)
+
+
+def test_chords() -> None:
+    conf = config.parse("instrument:\n  chords: [C, G, Bb]\n")
+    assert [c.name for c in conf.instrument.chords] == ["C", "G", "Bb"]
+    with pytest.raises(config.ConfigError, match="chord roots"):
+        config.parse("instrument:\n  chords: C\n")
+    with pytest.raises(config.ConfigError, match="not a note name"):
+        config.parse("instrument:\n  chords: [H]\n")

@@ -17,7 +17,7 @@ import math
 from dataclasses import dataclass, field
 
 from cithare.layout.units import Q_, Angle, Length, degree, mm
-from cithare.music.score import Pitch
+from cithare.music.score import Pitch, PitchClass
 
 
 @dataclass(frozen=True)
@@ -36,6 +36,11 @@ class Instrument:
     goes down to the right."""
     lowest_string_length: Length = Q_(477.0, mm)
     """From the foot of the lowest string to the wall."""
+    chords: tuple[PitchClass, ...] = tuple(
+        PitchClass.parse(n) for n in ("C", "G", "D", "A", "E", "F")
+    )
+    """Roots of the major chord groups. Each also gives its minor chord by
+    lowering its third a semitone, which then replaces the major one."""
 
     def string_index(self, pitch: Pitch) -> int:
         """Index of the string playing `pitch`, 0 being the lowest."""
