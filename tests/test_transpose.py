@@ -120,5 +120,14 @@ def test_nothing_fits() -> None:
 def test_ranking() -> None:
     ranked = transpositions(score(["C", "F", "G"]), GROUPS, strings(60, 80))
     assert len(ranked) == 12
-    costs = [t.playability.cost for t in ranked]
-    assert costs == sorted(costs)
+    counts = [len(t.playability.unplayable) for t in ranked]
+    assert counts == sorted(counts)
+
+
+def test_unplayable_time_breaks_ties() -> None:
+    # F# for 7 beats then G: F# unplayable 7 beats as is; a semitone up,
+    # G then G#, unplayable 1 beat only: that wins, though higher.
+    s = score(["F#", "G"])
+    s.chords[1] = ChordChange(Fraction(7), chord("G"))
+    ranked = transpositions(s, GROUPS, lambda shift: shift in (0, 1))
+    assert [t.semitones for t in ranked] == [1, 0]

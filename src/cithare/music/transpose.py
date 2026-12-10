@@ -4,7 +4,7 @@ A chord zither has a few preset major chords (C, G, D, A, E, F by
 default). Each also gives its minor chord by lowering its third a
 semitone (Am: C# becomes C), but then the major one is gone until the
 string is tuned back. So a score is playable as is when every chord is
-one of those majors or minors, and better when it needs few minors. For
+one of those majors or minors. For
 a root used in both forms (A and Am), the group is tuned for the more
 frequent one and the other is played on the melody strings, in any key
 since transposing keeps it.
@@ -14,12 +14,16 @@ where the melody fits on the strings: the sheet then sits where the
 strings are longest, which leaves the most room below the cut line (a
 semitone higher costs a string spacing times the wall's slope, about
 14 mm by default). It ranks them: fewest unplayable chords, then
-fewest minors, then the lowest melody, then the smallest shift.
+the shortest time they sound, then the lowest melody, then the smallest
+shift. Nothing else depends on the key: transposing keeps the minor
+chords and the roots used in both forms, it only moves some of them
+among the unplayable ones.
 """
 
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from fractions import Fraction
 
 from cithare.music.score import (
     Chord,
@@ -64,13 +68,6 @@ class Playability:
     strings, as on a harp (retuning during the piece is not practical)."""
     minors: tuple[Chord, ...]
     """Minor chords played with their group, which needs a string lowered."""
-
-    @property
-    def cost(self) -> tuple[int, int]:
-        """To minimise over keys. `on_strings` is left out: transposing
-        keeps a chord used in both forms, so it does not depend on the key
-        (unless its root is unplayable, then counted there)."""
-        return len(self.unplayable), len(self.minors)
 
 
 def playability(chords: Sequence[Chord], groups: Sequence[PitchClass]) -> Playability:
@@ -117,13 +114,27 @@ def transpositions(
 ) -> list[Transposition]:
     """One shift per key, in semitones, best first; `fits(shift)` tells
     whether the shifted melody fits on the strings. Empty if none fits."""
-    candidates: list[tuple[tuple[int, int, int, int], Transposition]] = []
-    chords = [c.chord for c in score.chords]
+    candidates: list[tuple[tuple[int, Fraction, int, int], Transposition]] = []
+    held = _held(score)
     for key in range(12):
         shifts = [s for s in range(key - 48, key + 49, 12) if fits(s)]
         if not shifts:
             continue
         shift = min(shifts)
-        p = playability([c + shift for c in chords], groups)
-        candidates.append(((*p.cost, shift, abs(shift)), Transposition(shift, p)))
+        p = playability([c + shift for c, _ in held], groups)
+        bad = {c.triad() for c in p.unplayable}
+        time = sum((d for c, d in held if (c + shift).triad() in bad), Fraction(0))
+        cost = (len(p.unplayable), time, shift, abs(shift))
+        candidates.append((cost, Transposition(shift, p)))
     return [t for _, t in sorted(candidates, key=lambda c: c[0])]
+
+
+def _held(score: Score) -> list[tuple[Chord, Fraction]]:
+    """Each chord change, with how long it lasts (until the next one, or
+    the end of the melody)."""
+    end = sum((e.duration for e in score.melody), Fraction(0))
+    starts = [c.offset for c in score.chords]
+    return [
+        (c.chord, stop - c.offset)
+        for c, stop in zip(score.chords, [*starts[1:], end], strict=True)
+    ]

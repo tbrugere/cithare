@@ -15,7 +15,7 @@ from cithare.config import Config
 from cithare.layout.compact import LayoutError, lay_out
 from cithare.layout.instrument import Sheet
 from cithare.layout.placed import Layout
-from cithare.music.score import Pitch, Score
+from cithare.music.score import Chord, ChordKind, Pitch, Score
 from cithare.music.transpose import (
     Transposition,
     lowered_string,
@@ -109,9 +109,17 @@ def _report(t: Transposition) -> None:
         log.info("%s: lower the %s string to %s", minor.symbol, before, after)
     if p.on_strings:
         names = ", ".join(c.symbol for c in p.on_strings)
+        groups = ", ".join(_other(c).symbol for c in p.on_strings)
         log.warning(
-            "%s: also used in the other form, play on the melody strings", names
+            "play %s on the melody strings: the groups play %s, more frequent",
+            names,
+            groups,
         )
     if p.unplayable:
         names = ", ".join(c.symbol for c in p.unplayable)
         log.warning("not on the instrument: %s", names)
+
+
+def _other(chord: Chord) -> Chord:
+    """The same root in the other form: A <-> Am."""
+    return Chord(chord.root, ChordKind.MAJOR if chord.minor else ChordKind.MINOR)
