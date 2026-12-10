@@ -52,7 +52,7 @@ def legend_entries(
             note = "melody strings"
         elif chord in p.minors:
             before, after = lowered_string(chord)
-            note = f"lower {before} to {after}"
+            note = f"{before} -> {after}"
         else:
             note = ""
         entries.append(LegendEntry(chord.symbol, note))

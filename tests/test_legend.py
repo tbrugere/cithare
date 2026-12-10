@@ -27,14 +27,14 @@ def test_entries_in_group_order_with_notes() -> None:
     assert entries == (
         LegendEntry("C"),
         LegendEntry("G"),
-        LegendEntry("Am", "lower C# to C"),
+        LegendEntry("Am", "C# -> C"),
         LegendEntry("A", "melody strings"),
         LegendEntry("Bb", "not on the zither"),
     )
 
 
 def test_row_is_lower_than_column() -> None:
-    entries = [LegendEntry("C"), LegendEntry("Am", "lower C# to C")]
+    entries = [LegendEntry("C"), LegendEntry("Am", "C# -> C")]
     column, texts = legend_texts(entries, full=True)
     row, _ = legend_texts(entries, full=False)
     assert len(texts) == 3
