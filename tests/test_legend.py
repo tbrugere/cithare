@@ -27,17 +27,18 @@ def test_entries_in_group_order_with_notes() -> None:
     assert entries == (
         LegendEntry("C"),
         LegendEntry("G"),
-        LegendEntry("Am", "C# -> C"),
+        LegendEntry("Am", retune=("C#", "C")),
         LegendEntry("A", "melody strings"),
         LegendEntry("Bb", "not on the zither"),
     )
 
 
 def test_row_is_lower_than_column() -> None:
-    entries = [LegendEntry("C"), LegendEntry("Am", "C# -> C")]
-    column, texts = legend_texts(entries, full=True)
-    row, _ = legend_texts(entries, full=False)
-    assert len(texts) == 3
+    entries = [LegendEntry("C"), LegendEntry("Am", retune=("C#", "C"))]
+    column, texts, arrows = legend_texts(entries, full=True)
+    row, _, _ = legend_texts(entries, full=False)
+    assert [t[0] for t in texts] == ["C", "Am", "C#", "C"]
+    assert len(arrows) == 1
     assert row.bottom < column.bottom
 
 
@@ -46,6 +47,6 @@ def test_placed_clear_of_everything() -> None:
     done = arrange(read_score(DATA / "tune.abc"), conf)
     legend = done.layout.legend
     assert legend is not None and legend.full
-    box, _ = legend_texts(legend.entries, legend.full)
+    box, _, _ = legend_texts(legend.entries, legend.full)
     box = box.shifted(to_mm(legend.x), to_mm(legend.y))
     assert layout_obstacles(done.layout, to_mm(Style().header)).clear(box)

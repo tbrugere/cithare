@@ -28,6 +28,14 @@ LINE = 4.5
 """Between baselines, in mm."""
 GAP = 2.5
 """Between the chord and its note, or between chords in a row, in mm."""
+ARROW = 3.0
+"""Length of the arrow of a string to lower, in mm."""
+ARROW_GAP = 0.8
+"""Between the arrow and the string names, in mm."""
+ARROW_RAISE = 1.1
+"""Of the arrow above the baseline (half the height of the capitals)."""
+ARROW_HEAD = 0.8
+"""Length of the arrow's head strokes, in mm."""
 STEP = 2.0
 """Between the positions tried, in mm."""
 
@@ -50,21 +58,25 @@ def legend_entries(
             note = "not on the zither"
         elif chord in p.on_strings:
             note = "melody strings"
-        elif chord in p.minors:
-            before, after = lowered_string(chord)
-            note = f"{before} -> {after}"
         else:
             note = ""
-        entries.append(LegendEntry(chord.symbol, note))
+        retune = lowered_string(chord) if chord in p.minors else None
+        entries.append(LegendEntry(chord.symbol, note, retune))
     return tuple(entries)
+
+
+type Arrow = tuple[float, float, float]
+"""From x0 to x1, at height y, pointing right."""
 
 
 def legend_texts(
     entries: Sequence[LegendEntry], full: bool
-) -> tuple[Rect, list[tuple[str, Font, float, float]]]:
-    """The frame, and each text (with its font and the start of its
-    baseline), relative to the top left corner of the box, in mm."""
+) -> tuple[Rect, list[tuple[str, Font, float, float]], list[Arrow]]:
+    """The frame, each text (with its font and the start of its baseline)
+    and the arrows of the strings to lower, relative to the top left
+    corner of the box, in mm."""
     texts: list[tuple[str, Font, float, float]] = []
+    arrows: list[Arrow] = []
     inks = [ink_box(e.chord, CHORD_FONT) for e in entries]
     ascent = -min(i.top for i in inks)
     if full:
@@ -73,9 +85,19 @@ def legend_texts(
         for k, e in enumerate(entries):
             y = PAD + ascent + k * LINE
             texts.append((e.chord, CHORD_FONT, PAD, y))
+            x = PAD + column + GAP
             if e.note:
-                texts.append((e.note, NOTE_FONT, PAD + column + GAP, y))
-                width = max(width, column + GAP + ink_box(e.note, NOTE_FONT).right)
+                texts.append((e.note, NOTE_FONT, x, y))
+                x += ink_box(e.note, NOTE_FONT).right
+            if e.retune is not None:
+                before, after = e.retune
+                texts.append((before, NOTE_FONT, x, y))
+                x += ink_box(before, NOTE_FONT).right + ARROW_GAP
+                arrows.append((x, x + ARROW, y - ARROW_RAISE))
+                x += ARROW + ARROW_GAP
+                texts.append((after, NOTE_FONT, x, y))
+                x += ink_box(after, NOTE_FONT).right
+            width = max(width, x - PAD)
         height = ascent + (len(entries) - 1) * LINE + max(i.bottom for i in inks)
     else:
         x = PAD
@@ -84,7 +106,7 @@ def legend_texts(
             x += ink.right + GAP
         width = x - GAP - PAD
         height = ascent + max(i.bottom for i in inks)
-    return Rect(0, 0, width + 2 * PAD, height + 2 * PAD), texts
+    return Rect(0, 0, width + 2 * PAD, height + 2 * PAD), texts, arrows
 
 
 def place_legend(
@@ -98,7 +120,7 @@ def place_legend(
     left = to_mm(layout.sheet.string_x(1))
     width = to_mm(layout.sheet.page.width)
     for full in (True, False):
-        box, _ = legend_texts(entries, full)
+        box, _, _ = legend_texts(entries, full)
         spots = [
             (left + i * STEP, top + j * STEP)
             for i in range(int((width - box.right - left) / STEP) + 1)

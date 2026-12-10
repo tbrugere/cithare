@@ -65,8 +65,11 @@ class LegendEntry:
 
     chord: str
     note: str = ""
-    """What the player must do for it, if anything: a string to lower, the
-    melody strings, not on the instrument."""
+    """What the player must do for it, if anything: the melody strings,
+    not on the instrument."""
+    retune: tuple[str, str] | None = None
+    """For a minor: the string to lower, before and after, drawn with an
+    arrow between."""
 
 
 @dataclass(frozen=True)

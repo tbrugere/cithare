@@ -13,7 +13,7 @@ import cairo
 from cithare.glyphs import smufl
 from cithare.glyphs.symbols import Placement, draw_glyph, draw_symbol
 from cithare.layout.instrument import Sheet
-from cithare.layout.legend import CHORD_FONT, legend_texts
+from cithare.layout.legend import ARROW_HEAD, CHORD_FONT, legend_texts
 from cithare.layout.marks import (
     BAR_LENGTH,
     MARK_FONT,
@@ -173,7 +173,7 @@ def draw_layout[S: cairo.Surface](cr: cairo.Context[S], layout: Layout) -> None:
 
 def _draw_legend[S: cairo.Surface](cr: cairo.Context[S], legend: Legend) -> None:
     """A white box with a thin frame; chords in red, notes in black."""
-    box, texts = legend_texts(legend.entries, legend.full)
+    box, texts, arrows = legend_texts(legend.entries, legend.full)
     x, y = to_mm(legend.x), to_mm(legend.y)
     cr.save()
     cr.rectangle(x, y, box.right - box.left, box.bottom - box.top)
@@ -187,6 +187,17 @@ def _draw_legend[S: cairo.Surface](cr: cairo.Context[S], legend: Legend) -> None
         font.apply(cr)
         cr.move_to(x + tx, y + ty)
         cr.show_text(text)
+    cr.set_source_rgb(0, 0, 0)
+    cr.set_line_width(0.25)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    for x0, x1, ay in arrows:
+        cr.move_to(x + x0, y + ay)
+        cr.line_to(x + x1, y + ay)
+        cr.move_to(x + x1 - ARROW_HEAD, y + ay - ARROW_HEAD * 0.6)
+        cr.line_to(x + x1, y + ay)
+        cr.line_to(x + x1 - ARROW_HEAD, y + ay + ARROW_HEAD * 0.6)
+    cr.stroke()
     cr.restore()
 
 
