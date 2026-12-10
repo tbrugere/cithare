@@ -38,6 +38,8 @@ scripts/glyph_sheet.py out.pdf` draws every glyph for a visual check.
 - `docs/exploratory_research/notation-cithare.md` — the score format, from
   the example sheets; default instrument parameters.
 - `docs/layout.md` — melody layout problem and decisions.
+- `docs/reharmonization.md` — replacing unplayable chords (idea, not
+  implemented; off by default if it ever is).
 - `docs/exploratory_research/document-generation.md` — why Cairo + Pango.
 - `docs/exploratory_research/input-formats.md` — input formats survey.
 
