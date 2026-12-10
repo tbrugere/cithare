@@ -50,6 +50,7 @@ from cithare.layout.geometry import (
     Pt,
     Rect,
     bounding,
+    carried_shadow,
     corners,
     segment_hits_rect,
     segments_cross,
@@ -67,6 +68,9 @@ log = logging.getLogger(__name__)
 
 MOVE_EPS = 1e-6
 MARGIN = 1e-5
+LABELS = slice(1, None)
+"""An event's boxes: its glyph's, then its chord label's if any. Its own
+lines start at its glyph, but must miss its label."""
 """Kept between an event and the end of an interval it was pushed to."""
 MAX_RETRIES = 50
 """Rejections by the exact tests before giving up on an event."""
@@ -206,20 +210,39 @@ class _Compactor:
     # --- Start
 
     def start(self) -> None:
-        """Each event below the previous one: valid by construction."""
+        """Each event below the previous one, and low enough that the line
+        coming in misses both chord labels: valid by construction. Of the
+        preferred glyph's options (label sides), the highest."""
         previous_bottom = -math.inf
         for i, opts in enumerate(self.options):
-            option = opts[0]
-            top_offset = min(r.top for r in option.rects)
-            y = max(self.top - top_offset, previous_bottom - top_offset)
-            if i > 0:
-                y = max(y, self.ys[i - 1] + MOVE_EPS)
-            # Below the cut line.
-            for r in option.rects:
-                wall = self.wall0 + self.wall_slope * (self.xs[i] + r.right)
-                y = max(y, wall - r.top)
-            self._set(i, 0, y)
+            placed = [
+                (self._start_y(i, option, previous_bottom), c)
+                for c, option in enumerate(opts)
+                if option.rank == opts[0].rank
+            ]
+            y, c = min(placed)
+            self._set(i, c, y)
             previous_bottom = max(r.bottom for r in self.rects[i])
+
+    def _start_y(self, i: int, option: _Option, previous_bottom: float) -> float:
+        top_offset = min(r.top for r in option.rects)
+        y = max(self.top - top_offset, previous_bottom - top_offset)
+        # Below the cut line.
+        for r in option.rects:
+            wall = self.wall0 + self.wall_slope * (self.xs[i] + r.right)
+            y = max(y, wall - r.top)
+        if i == 0:
+            return y
+        y = max(y, self.ys[i - 1] + MOVE_EPS)
+        p, x = self._ref(i - 1), self.xs[i]
+        spans = [carried_shadow(p, x, corners(r)) for r in option.rects[LABELS]] + [
+            shadow(p, x, corners(r)) for r in self.rects[i - 1][LABELS]
+        ]
+        forbidden = sorted(s for s in spans if s is not None)
+        for a, b in forbidden:  # by start: one pass pushes past them all
+            if a <= y <= b:
+                y = b + MARGIN
+        return y
 
     # --- Validity of event i at (option, y), everything else fixed
 
@@ -259,6 +282,9 @@ class _Compactor:
             (_, a, b), (_, c, d) = own
             if segments_cross(a, b, c, d):
                 return False
+        for label in rects[LABELS]:
+            if any(segment_hits_rect(p, q, label) for _, p, q in own):
+                return False  # its own lines through its chord label
         # Everything that moves fits in this box: a fixed segment or box
         # outside it cannot be hit (cheap rejection of most of the page).
         moving = bounding([ref, *(p for _, a, b in own for p in (a, b))], rects)
@@ -295,14 +321,18 @@ class _Compactor:
         return True
 
     def _boxes_clear(self, i: int, own: list[tuple[int, Pt, Pt]], moving: Rect) -> bool:
-        """Moving segments against fixed boxes, but their own far end's."""
+        """Moving segments against fixed boxes, but their own far end's
+        glyph."""
         for j in sorted(self.event_index.near(moving.top, moving.bottom)):
             if j == i:
                 continue
-            for r in self.rects[j]:
+            for k, r in enumerate(self.rects[j]):
                 if moving.apart(r):
                     continue
-                if any(j != end and segment_hits_rect(p, q, r) for end, p, q in own):
+                if any(
+                    (j != end or k >= LABELS.start) and segment_hits_rect(p, q, r)
+                    for end, p, q in own
+                ):
                     self._blockers.add(j)
                     return False
         return True
@@ -489,7 +519,15 @@ class _Compactor:
             [(x, lowest), (x, current), *(p for _, p in links)],
             tuple(r.shifted(0.0, y) for r in own for y in (lowest, current)),
         )
+        carried: list[_Interval] = []
+        for r in own[LABELS]:  # its own lines through its chord label
+            label = corners(r.shifted(-x, 0.0))
+            for end, p in links:
+                span = carried_shadow(p, x, label)
+                if span is not None:
+                    carried.append((*span, (end,)))
         return [
+            *carried,
             *self._forbidden_by_boxes(i, own, links, region),
             *self._forbidden_by_lines(i, own, links, region),
         ]
@@ -503,14 +541,14 @@ class _Compactor:
         for j in sorted(self.event_index.near(region.top, region.bottom)):
             if j == i:
                 continue
-            for o in self.rects[j]:
+            for k, o in enumerate(self.rects[j]):
                 if region.apart(o):
                     continue
                 for r in own:
                     if r.left < o.right - EPS and o.left < r.right - EPS:
                         result.append((o.top - r.bottom, o.bottom - r.top, (j,)))
                 for end, p in links:
-                    if j != end:
+                    if j != end or k >= LABELS.start:
                         span = shadow(p, x, corners(o))
                         if span is not None:
                             result.append((*span, (j,)))
@@ -597,7 +635,7 @@ class _Compactor:
         """None if the block lo..hi-1 fits moved by dy; else how far down
         to look next."""
         block = _Block(self, lo, hi, dy)
-        jump = self._zone_jump(tuple(r for _, r in block.rects))
+        jump = self._zone_jump(tuple(r for _, _, r in block.rects))
         if jump != 0:
             return jump
         jump = block.overlap_jump()
@@ -716,9 +754,12 @@ class _Block:
         self.c, self.lo, self.hi = c, lo, hi
         n = len(c.xs)
         self.rects = [
-            (j, r.shifted(0.0, dy)) for j in range(lo, hi) for r in c.rects[j]
+            (j, k, r.shifted(0.0, dy))
+            for j in range(lo, hi)
+            for k, r in enumerate(c.rects[j])
         ]
-        self.box = bounding([], tuple(r for _, r in self.rects))
+        """(event, index in its boxes, box)."""
+        self.box = bounding([], tuple(r for _, _, r in self.rects))
         pts = [(c.xs[j], c.ys[j] + dy) for j in range(lo, hi)]
         self.segments = list(itertools.pairwise(pts))
         self.links: list[tuple[int, Pt, Pt]] = [(lo - 1, c._ref(lo - 1), pts[0])]
@@ -734,7 +775,7 @@ class _Block:
             for other in self.c.rects[j]:
                 if self.box.apart(other):
                     continue
-                for _, r in self.rects:
+                for _, _, r in self.rects:
                     if r.overlaps(other):
                         jump = max(jump, other.bottom - r.top)
         return jump
@@ -756,7 +797,7 @@ class _Block:
             if self.moving.apart(bounding([a, b])):
                 continue
             if (
-                any(segment_hits_rect(a, b, r) for _, r in self.rects)
+                any(segment_hits_rect(a, b, r) for _, _, r in self.rects)
                 or any(segments_cross(p, q, a, b) for p, q in self.segments)
                 or any(segments_cross(p, q, a, b) for _, p, q in self.links)
             ):
@@ -766,11 +807,12 @@ class _Block:
     def _lines_hit_outside_boxes(self) -> bool:
         """The block's lines and links against outside boxes."""
         for j in self.outside:
-            for r in self.c.rects[j]:
+            for k, r in enumerate(self.c.rects[j]):
                 if self.moving.apart(r):
                     continue
                 if any(segment_hits_rect(p, q, r) for p, q in self.segments) or any(
-                    j != end and segment_hits_rect(p, q, r) for end, p, q in self.links
+                    (j != end or k >= LABELS.start) and segment_hits_rect(p, q, r)
+                    for end, p, q in self.links
                 ):
                     return True
         return False
@@ -779,7 +821,10 @@ class _Block:
         """Links against the inside of the block, and each other."""
         for end, p, q in self.links:
             near = self.lo if end == self.lo - 1 else self.hi - 1
-            if any(j != near and segment_hits_rect(p, q, r) for j, r in self.rects):
+            if any(
+                (j != near or k >= LABELS.start) and segment_hits_rect(p, q, r)
+                for j, k, r in self.rects
+            ):
                 return True
             if any(segments_cross(p, q, a, b) for a, b in self.segments):
                 return True
@@ -889,11 +934,10 @@ def _options(
         ink = ink_box(chord.symbol, style.chord_font)
         gap = to_mm(style.chord_gap)
         baseline = -(ink.top + ink.bottom) / 2  # centre the text on the head
-        for side in ("right", "left"):
-            if side == "right":
-                origin_x = box.right + gap - ink.left
-            else:
-                origin_x = box.left - gap - ink.right
+        for origin_x in (
+            box.right + gap - ink.left,  # right
+            box.left - gap - ink.right,  # left
+        ):
             label = ink.shifted(origin_x, baseline).grown(pad)
             result.append(_Option(symbol, (padded, label), (origin_x, baseline), rank))
     return result

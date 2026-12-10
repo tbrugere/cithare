@@ -10,7 +10,8 @@ The energy (docs/layout.md), all lengths in millimetres:
   pay for itself);
 - `fallback_glyph` per step down an event's glyph preferences (a lying
   quarter rest rather than an upright one);
-- `violation` per crossing: two lines, a line through a box, two boxes.
+- `violation` per crossing: two lines, a line through a box (a line's
+  own ends only through their chord labels), two boxes.
   High, but below `overflow`: a crossing is better than going off the
   page, so there is always an output.
 
@@ -172,6 +173,7 @@ class Annealer:
             self._box_overlaps(moved, near)
             + self._line_crossings(segs, lines)
             + self._lines_through_boxes(moved, segs, near, lines)
+            + self._lines_through_own_labels(segs)
         )
 
     def _near_line(self, k: int, region: Rect) -> bool:
@@ -228,6 +230,16 @@ class Annealer:
             count += self._hits(
                 s, (j for j in near if j not in (s, s + 1) and j not in moved)
             )
+        return count
+
+    def _lines_through_own_labels(self, segs: list[int]) -> int:
+        """Lines against the chord labels of their own two ends (only
+        their glyphs may touch)."""
+        count = 0
+        for s in segs:
+            a, b = self._ref(s), self._ref(s + 1)
+            for j in (s, s + 1):
+                count += sum(segment_hits_rect(a, b, r) for r in self.rects[j][1:])
         return count
 
     def _hits(self, k: int, events: Iterable[int]) -> int:

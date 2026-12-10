@@ -26,7 +26,18 @@ from cithare.layout.marks import annotation_parts, core_rect, symbol_rect
 from cithare.layout.placed import Layout
 from cithare.layout.text import ink_box
 from cithare.layout.units import Q_, mm, to_mm
-from cithare.music.score import Event, Note, Pitch, Rest, Score, Sign
+from cithare.music.score import (
+    Chord,
+    ChordChange,
+    ChordKind,
+    Event,
+    Note,
+    Pitch,
+    PitchClass,
+    Rest,
+    Score,
+    Sign,
+)
 
 DATA = Path(__file__).parent / "data"
 
@@ -57,11 +68,15 @@ def check_invariants(layout: Layout) -> None:
         for k, r in enumerate(rects):
             if k not in (i, i + 1):
                 assert not segment_hits_rect(a, b, r), (i, k)
-    # Nothing in the part cut away, nor off the page sideways.
+    # No line through a chord label, even its own ends'.
     labels = [
         ink_box(label.text, layout.chord_font).shifted(to_mm(label.x), to_mm(label.y))
         for label in layout.labels
     ]
+    for i, (a, b) in enumerate(segments):
+        for label in labels:
+            assert not segment_hits_rect(a, b, label), (i, label)
+    # Nothing in the part cut away, nor off the page sideways.
     width = to_mm(layout.sheet.page.width)
     for r in [*rects, *labels]:
         assert r.left >= 0 and r.right <= width, r
@@ -180,6 +195,27 @@ def test_random_walks_fit(seed: int) -> None:
     limit (fully free sweeps overflow the page on them)."""
     layout = lay_out(random_walk(60, seed), Sheet())
     check_invariants(layout)
+
+
+@pytest.mark.parametrize("seed", [3, 5])
+def test_random_walks_with_chords_fit(seed: int) -> None:
+    """Chord labels every few notes: no line through them, even their own
+    note's lines."""
+    walk = random_walk(50, seed)
+    rng = random.Random(seed)
+    roots = [PitchClass.parse(n) for n in ("C", "F", "G", "A", "D")]
+    offsets = itertools.accumulate((e.duration for e in walk.melody), initial=0)
+    chords = [
+        ChordChange(Fraction(o), Chord(rng.choice(roots), rng.choice(KINDS)))
+        for k, o in enumerate(list(offsets)[:-1])
+        if k % 3 == 0
+    ]
+    layout = lay_out(Score("chords", walk.melody, chords), Sheet())
+    assert len(layout.labels) == len(chords)
+    check_invariants(layout)
+
+
+KINDS = (ChordKind.MAJOR, ChordKind.MINOR)
 
 
 def test_block_ends() -> None:

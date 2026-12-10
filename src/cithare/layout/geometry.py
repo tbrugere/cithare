@@ -205,6 +205,17 @@ def shadow(p: Pt, x: float, obstacle: list[Pt]) -> tuple[float, float] | None:
     return lo, hi
 
 
+def carried_shadow(p: Pt, x: float, obstacle: list[Pt]) -> tuple[float, float] | None:
+    """Heights y for which segment p-(x, y) meets the convex `obstacle`
+    carried by its end (x, y): vertices relative to that end, like an
+    event's chord label seen from its neighbour."""
+    span = shadow((0.0, 0.0), p[0] - x, obstacle)
+    if span is None:
+        return None
+    lo, hi = span
+    return p[1] - hi, p[1] - lo
+
+
 def _vertical_shadow(p: Pt, obstacle: list[Pt]) -> tuple[float, float] | None:
     """`shadow` when the segment is vertical: what the line at p holds."""
     ys = [q[1] for q in _slab(obstacle, p[0], p[0])]

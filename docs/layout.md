@@ -25,7 +25,16 @@ un espace libre, tant que rien ne se chevauche (précision de l'utilisateur).
    rouges (reprises, coda, « pour finir ») ne sont **pas** concernées : elles
    peuvent croiser la mélodie.
 3. **Segments contre notes** : un segment ne traverse aucune boîte de note,
-   sauf celles de ses deux extrémités.
+   sauf les glyphes de ses deux extrémités. Il ne traverse pas non plus leurs
+   libellés d'accord. Avant le 2026-12-10, ces libellés étaient exclus avec
+   le glyphe, et la plupart étaient barrés par les segments de leur propre
+   note (34 sur 41 dans Moon River). Une ligne en pente douce qui part du
+   côté du libellé le traverse : c'est un intervalle de hauteurs interdites,
+   l'ombre du libellé vue de la note voisine mais portée par la note qui
+   bouge (`carried_shadow`). La disposition empilée de départ en tient
+   compte, et choisit le côté du libellé qui laisse la note la plus haute.
+   Libellés décalés au-dessus ou au-dessous de la tête : essayés, sans gain
+   (au mieux neutres, sinon plus de croisements sur Yesterday), retirés.
 4. **Zone utile** : chaque note reste entre l'en-tête et le bandeau, et à
    gauche de la ligne de découpe. Celle-ci est calculée à partir de la
    géométrie de l'instrument et de la corde la plus à gauche (voir
