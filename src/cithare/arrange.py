@@ -107,9 +107,11 @@ def _report(t: Transposition) -> None:
     for minor in p.minors:
         before, after = lowered_string(minor)
         log.info("%s: lower the %s string to %s", minor.symbol, before, after)
-    if p.both:
-        names = ", ".join(r.name for r in p.both)
-        log.warning("%s used both major and minor: retune during the piece", names)
+    if p.on_strings:
+        names = ", ".join(c.symbol for c in p.on_strings)
+        log.warning(
+            "%s: also used in the other form, play on the melody strings", names
+        )
     if p.unplayable:
         names = ", ".join(c.symbol for c in p.unplayable)
         log.warning("not on the instrument: %s", names)

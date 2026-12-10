@@ -4,22 +4,31 @@ A chord zither has a few preset major chords (C, G, D, A, E, F by
 default). Each also gives its minor chord by lowering its third a
 semitone (Am: C# becomes C), but then the major one is gone until the
 string is tuned back. So a score is playable as is when every chord is
-one of those majors or minors, and better when it needs few minors and no
-chord in both forms.
+one of those majors or minors, and better when it needs few minors. For
+a root used in both forms (A and Am), the group is tuned for the more
+frequent one and the other is played on the melody strings, in any key
+since transposing keeps it.
 
 `transpositions` tries the twelve keys, each at the lowest octave
 where the melody fits on the strings: the sheet then sits where the
 strings are longest, which leaves the most room below the cut line (a
 semitone higher costs a string spacing times the wall's slope, about
 14 mm by default). It ranks them: fewest unplayable chords, then
-fewest chords in both forms, then fewest minors, then the lowest melody,
-then the smallest shift.
+fewest minors, then the lowest melody, then the smallest shift.
 """
 
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
-from cithare.music.score import Chord, ChordChange, Note, PitchClass, Score
+from cithare.music.score import (
+    Chord,
+    ChordChange,
+    ChordKind,
+    Note,
+    PitchClass,
+    Score,
+)
 
 
 def simplify_chords(score: Score) -> Score:
@@ -49,26 +58,38 @@ class Playability:
 
     unplayable: tuple[Chord, ...]
     """Chords whose root is not one of the instrument's groups."""
-    both: tuple[PitchClass, ...]
-    """Roots used both as major and minor: retune during the piece."""
+    on_strings: tuple[Chord, ...]
+    """For a root used both as major and minor (A and Am), the rarer form:
+    its group is tuned for the other one, so it is played on the melody
+    strings, as on a harp (retuning during the piece is not practical)."""
     minors: tuple[Chord, ...]
-    """Minor chords, each needing a string of its group lowered."""
+    """Minor chords played with their group, which needs a string lowered."""
 
     @property
-    def cost(self) -> tuple[int, int, int]:
-        return len(self.unplayable), len(self.both), len(self.minors)
+    def cost(self) -> tuple[int, int]:
+        """To minimise over keys. `on_strings` is left out: transposing
+        keeps a chord used in both forms, so it does not depend on the key
+        (unless its root is unplayable, then counted there)."""
+        return len(self.unplayable), len(self.minors)
 
 
 def playability(chords: Sequence[Chord], groups: Sequence[PitchClass]) -> Playability:
+    """`chords`: every chord change, so that their counts tell which form
+    of a root used both ways is the rarer one."""
     available = {g.semitone for g in groups}
-    distinct = list(dict.fromkeys(c.triad() for c in chords))
+    triads = [c.triad() for c in chords]
+    count = Counter(triads)
+    distinct = list(count)
     unplayable = tuple(c for c in distinct if c.root.semitone not in available)
     playable = [c for c in distinct if c.root.semitone in available]
-    minor_roots = {c.root.semitone for c in playable if c.minor}
-    major_roots = {c.root.semitone for c in playable if not c.minor}
-    both = tuple(PitchClass.from_semitone(r) for r in sorted(minor_roots & major_roots))
-    minors = tuple(c for c in playable if c.minor)
-    return Playability(unplayable, both, minors)
+    on_strings: list[Chord] = []
+    for c in playable:
+        other = Chord(c.root, ChordKind.MAJOR if c.minor else ChordKind.MINOR)
+        if other in count and (count[c], c.minor) < (count[other], other.minor):
+            on_strings.append(c)  # rarer; on a tie, the major goes on strings
+    grouped = [c for c in playable if c not in on_strings]
+    minors = tuple(c for c in grouped if c.minor)
+    return Playability(unplayable, tuple(on_strings), minors)
 
 
 def lowered_string(minor: Chord) -> tuple[str, str]:
@@ -96,7 +117,7 @@ def transpositions(
 ) -> list[Transposition]:
     """One shift per key, in semitones, best first; `fits(shift)` tells
     whether the shifted melody fits on the strings. Empty if none fits."""
-    candidates: list[tuple[tuple[int, int, int, int, int], Transposition]] = []
+    candidates: list[tuple[tuple[int, int, int, int], Transposition]] = []
     chords = [c.chord for c in score.chords]
     for key in range(12):
         shifts = [s for s in range(key - 48, key + 49, 12) if fits(s)]

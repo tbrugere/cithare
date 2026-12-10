@@ -52,10 +52,18 @@ def test_simplify_merges_repeated_triads() -> None:
 
 
 def test_playability() -> None:
-    p = playability([chord(c) for c in ["C", "Am", "A", "Bb", "Dm"]], GROUPS)
+    names = ["C", "Am", "A", "Am", "Bb", "Dm", "E", "Em"]
+    p = playability([chord(c) for c in names], GROUPS)
     assert [c.symbol for c in p.unplayable] == ["Bb"]
-    assert [r.name for r in p.both] == ["A"]
-    assert [c.symbol for c in p.minors] == ["Am", "Dm"]
+    # A is rarer than Am; E and Em tie, the major goes on the strings.
+    assert [c.symbol for c in p.on_strings] == ["A", "E"]
+    assert [c.symbol for c in p.minors] == ["Am", "Dm", "Em"]
+
+
+def test_rarer_minor_goes_on_strings() -> None:
+    p = playability([chord(c) for c in ["D", "Dm", "D", "G"]], GROUPS)
+    assert [c.symbol for c in p.on_strings] == ["Dm"]
+    assert p.minors == ()
 
 
 def test_lowered_string() -> None:
