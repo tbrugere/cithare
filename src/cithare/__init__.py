@@ -82,6 +82,17 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         "one value, maybe dotted, writes them and no bar line or chord falls "
         "between them)",
     )
+    parser.add_argument(
+        "--keep-rests",
+        action="store_true",
+        help="keep rests as written (default: a rest at most half the note "
+        "before it is held into that note, on the same conditions as ties)",
+    )
+    parser.add_argument(
+        "--no-simplify-rhythm",
+        action="store_true",
+        help="keep the rhythm as written: both --keep-ties and --keep-rests",
+    )
     return parser
 
 
@@ -95,6 +106,7 @@ def main(
     transpose: int | None,
     keep_sevenths: bool,
     keep_ties: bool,
+    keep_rests: bool,
 ) -> None:
     """Read `score_path`, lay it out and write the PDF to `output`."""
     logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
@@ -108,6 +120,7 @@ def main(
             semitones=transpose,
             keep_sevenths=keep_sevenths,
             keep_ties=keep_ties,
+            keep_rests=keep_rests,
         )
     except (OSError, InputError, LayoutError, ValueError) as e:
         sys.exit(f"cithare: {e}")
@@ -134,5 +147,6 @@ def run() -> None:
         arguments.measures,
         arguments.transpose,
         arguments.keep_sevenths,
-        arguments.keep_ties,
+        arguments.keep_ties or arguments.no_simplify_rhythm,
+        arguments.keep_rests or arguments.no_simplify_rhythm,
     )

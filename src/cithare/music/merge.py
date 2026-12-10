@@ -1,0 +1,134 @@
+"""Merging events into one where the zither player loses nothing: a
+string is plucked once, and one glyph takes less room than two.
+
+- Tied notes: scores often tie notes inside a measure to show the beats,
+  as in a syncopation written as an eighth tied to a quarter; the zither
+  player does not read beats.
+- A short rest after a longer note: the string rings on anyway.
+
+Two events merge only when a single (maybe dotted) value writes their
+total, and nothing falls between them: a bar line, a chord change, a
+repeat sign, an ending, a jump.
+"""
+
+from dataclasses import replace
+from fractions import Fraction
+
+from cithare.music.durations import written_value
+from cithare.music.score import Event, Note, Rest, Score
+
+
+def simplify_rhythm(score: Score, *, ties: bool = True, rests: bool = True) -> Score:
+    """Merge tied notes (`ties`) and short rests (`rests`). A rest held
+    into a note can let the notes tied to it merge too (an eighth tied to
+    a half note, then an eighth rest: a dotted half), so ties are merged
+    again after the rests."""
+    if ties:
+        score = merge_ties(score)
+    if rests:
+        score = merge_rests(score)
+        if ties:
+            score = merge_ties(score)
+    return score
+
+
+def merge_ties(score: Score) -> Score:
+    """A note tied to the next one becomes one note with it."""
+    marks = _marks(score)
+    melody: list[Event] = []
+    time = Fraction(0)
+    for event in score.melody:
+        last = melody[-1] if melody else None
+        if (
+            isinstance(last, Note)
+            and last.tied_to_next
+            and isinstance(event, Note)
+            and time not in marks
+            and _writable(last.duration + event.duration)
+        ):
+            melody[-1] = replace(
+                last,
+                duration=last.duration + event.duration,
+                tied_to_next=event.tied_to_next,
+            )
+        else:
+            melody.append(event)
+        time += event.duration
+    return replace(score, melody=melody)
+
+
+REST_SHARE = Fraction(1, 2)
+"""A rest at most this share of the note before it merges into it; notes
+tied together count as one."""
+
+
+def merge_rests(score: Score) -> Score:
+    """A rest at most `REST_SHARE` of the note before it (with the notes
+    tied into it) is held into it: into the whole tied chain at once if a
+    single value writes it all and nothing falls at its ties, else into
+    its last note."""
+    marks = _marks(score)
+    melody: list[Event] = []
+    starts: list[Fraction] = []
+    time = Fraction(0)
+    for event in score.melody:
+        merged = (
+            _with_rest(melody, starts, event, marks)
+            if isinstance(event, Rest) and time not in marks
+            else None
+        )
+        if merged is None:
+            melody.append(event)
+            starts.append(time)
+        else:
+            first, note = merged
+            del melody[first:], starts[first + 1 :]
+            melody.append(note)
+        time += event.duration
+    return replace(score, melody=melody)
+
+
+def _with_rest(
+    melody: list[Event], starts: list[Fraction], rest: Rest, marks: set[Fraction]
+) -> tuple[int, Note] | None:
+    """Where (index of its first event) and what the note that `rest`
+    merges into becomes, if it does."""
+    last = melody[-1] if melody else None
+    if not isinstance(last, Note) or last.tied_to_next:
+        return None
+    first = len(melody) - 1
+    while first > 0 and _tied(melody[first - 1]):
+        first -= 1
+    held = sum((e.duration for e in melody[first:]), Fraction(0))
+    if rest.duration > held * REST_SHARE:
+        return None
+    free = not any(t in marks for t in starts[first + 1 :])
+    if free and _writable(held + rest.duration):
+        return first, replace(last, duration=held + rest.duration)
+    if _writable(last.duration + rest.duration):
+        return len(melody) - 1, replace(last, duration=last.duration + rest.duration)
+    return None
+
+
+def _tied(event: Event) -> bool:
+    return isinstance(event, Note) and event.tied_to_next
+
+
+def _marks(score: Score) -> set[Fraction]:
+    """Offsets where something else than the melody happens: events there
+    must stay apart."""
+    return {
+        *score.bars,
+        *(c.offset for c in score.chords),
+        *(r.offset for r in score.repeats),
+        *(e.offset for e in score.endings),
+        *(n.offset for n in score.navigation),
+    }
+
+
+def _writable(duration: Fraction) -> bool:
+    try:
+        written_value(duration)
+    except ValueError:
+        return False
+    return True

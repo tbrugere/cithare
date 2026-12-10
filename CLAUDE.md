@@ -17,6 +17,8 @@ pycairo has to build from source).
     uv run cithare song.abc verse.pdf --measures 9-16   # one verse (also 9-, -16)
     uv run cithare song.abc out.pdf --transpose -2      # default: best key for the chords
     uv run cithare song.abc out.pdf --keep-ties         # default: merge ties inside a measure
+    uv run cithare song.abc out.pdf --keep-rests        # default: hold short rests into notes
+    uv run cithare song.abc out.pdf --no-simplify-rhythm  # both of the above
 
 Instrument geometry (lowest note, string spacing, wall angle, lowest string
 length) and page settings live in `~/.config/cithare/config.yaml`; format in
