@@ -10,6 +10,7 @@ often.
 """
 
 import shlex
+import subprocess
 import sys
 
 import wx
@@ -80,10 +81,21 @@ class _LightApp(wx.App):
 wx.App = _LightApp  # ty: ignore[invalid-assignment]  # Gooey: wx.App(False)
 
 
+def _target() -> str:
+    """The command Gooey runs to do the work: this module, with the same
+    Python (in the Windows archive, pythonw.exe: no console window)."""
+    command = [sys.executable, "-u", "-m", "cithare.gui"]
+    if sys.platform == "win32":
+        return subprocess.list2cmdline(command)
+    return shlex.join(command)
+
+
 @Gooey(
     program_name="Cithare",
     language="french",
-    target=f"{shlex.quote(sys.executable)} -u -m cithare.gui",
+    target=_target(),
+    # Through cmd.exe, Windows would open a console window at each run.
+    requires_shell=sys.platform != "win32",
     default_size=(760, 800),
     navigation="SIDEBAR",
     sidebar_title="Cithare",

@@ -24,6 +24,7 @@ gui = [
 
 [dependency-groups]
 dev = [
+    "distlib>=0.4",
     "fonttools>=4.50",  # scripts/extract_glyphs.py
     "pytest>=8",
     "ruff>=0.17",

@@ -26,6 +26,7 @@ pycairo has to build from source).
     uv run cithare song.abc out.pdf --open              # open the PDF once written
     uv run cithare config --string-spacing "9.2 mm"     # edit config.yaml; no option: print it
     uv sync --extra gui && uv run cithare-gui           # Gooey window: score and config tabs
+    uv run python scripts/build_windows.py              # dist/Cithare-windows-x64.zip, from any OS
 
 Instrument geometry (lowest note, string spacing, wall angle, lowest string
 length, chord groups) and page settings live in
