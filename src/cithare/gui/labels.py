@@ -68,6 +68,11 @@ SCORE: dict[str, tuple[str, str]] = {
         "défaut : un point au plus)",
     ),
     "open": ("Ouvrir le PDF", "Ouvrir le PDF une fois écrit"),
+    "stats": (
+        "Statistiques",
+        "Afficher le bilan : tonalité, accords et ce qu'ils demandent, valeurs "
+        "de notes, place sur la page, options à essayer",
+    ),
 }
 
 CONFIG: dict[str, tuple[str, str]] = {

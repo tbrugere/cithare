@@ -8,7 +8,9 @@ import sys
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
-from cithare import config, configure
+import yaml
+
+from cithare import config, configure, stats
 from cithare.arrange import arrange
 from cithare.input.measures import MeasureRange
 from cithare.input.reader import InputError, read_score
@@ -129,6 +131,12 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         action="store_true",
         help="open the PDF once written",
     )
+    main_group.add_argument(
+        "--stats",
+        action="store_true",
+        help="print what the run gives, as YAML: key, chords and what they "
+        "ask, note values, page use, and hints of options to try",
+    )
     return parser
 
 
@@ -147,12 +155,16 @@ def main(
     no_measures: bool,
     double_dots: bool,
     open_pdf: bool = False,
+    print_stats: bool = False,
 ) -> None:
     """Read `score_path`, lay it out and write the PDF to `output`."""
     logging.basicConfig(format="cithare: %(message)s", level=logging.INFO)
     try:
         conf = config.load(config_path)
         score = read_score(score_path, part, measures)
+    except (OSError, InputError, ValueError) as e:
+        sys.exit(f"cithare: {e}")
+    try:
         done = arrange(
             score,
             conf,
@@ -165,7 +177,9 @@ def main(
             no_measures=no_measures,
             double_dots=double_dots,
         )
-    except (OSError, InputError, LayoutError, ValueError) as e:
+    except (LayoutError, ValueError) as e:
+        if print_stats:
+            _print_yaml(stats.failure(score, e))
         sys.exit(f"cithare: {e}")
     write_pdf(output, done.sheet, done.layout, done.score.title)
     logging.info(
@@ -175,8 +189,15 @@ def main(
         done.sheet.leftmost.name_with_octave if done.sheet.leftmost else "?",
         output,
     )
+    if print_stats:
+        _print_yaml(stats.stats(score, done, automatic_key=transpose is None))
     if open_pdf:
         open_file(output)
+
+
+def _print_yaml(figures: dict[str, object]) -> None:
+    sys.stdout.write(yaml.safe_dump(figures, sort_keys=False, allow_unicode=True))
+    sys.stdout.flush()  # before the error message, on stderr
 
 
 def run() -> None:
@@ -205,4 +226,5 @@ def call_main(arguments: Namespace) -> None:
         arguments.no_measures,
         arguments.double_dots,
         arguments.open,
+        arguments.stats,
     )

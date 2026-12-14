@@ -24,6 +24,7 @@ pycairo has to build from source).
     uv run cithare song.abc out.pdf --no-measures       # no bar lines, merge across them
     uv run cithare song.abc out.pdf --double-dots       # merges may give double dots
     uv run cithare song.abc out.pdf --open              # open the PDF once written
+    uv run cithare song.abc out.pdf --stats             # YAML on stdout: key, chords, values, hints
     uv run cithare config --string-spacing "9.2 mm"     # edit config.yaml; no option: print it
     uv sync --extra gui && uv run cithare-gui           # Gooey window: score and config tabs
     uv run python scripts/build_windows.py              # dist/Cithare-windows-x64.zip, from any OS

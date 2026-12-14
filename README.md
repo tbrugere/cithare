@@ -13,6 +13,7 @@ sheet that slides under the strings of a chord zither, as a PDF to print.
     uvx cithare song.musicxml                  # writes /tmp/partition.pdf
     uvx cithare song.abc out.pdf --open
     uvx cithare song.abc verse.pdf --measures 9-16 --transpose -2
+    uvx cithare song.abc out.pdf --stats       # what came out, and options to try
     uvx cithare --help
 
 The instrument (lowest note, string spacing, chord groups...) and the page

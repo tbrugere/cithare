@@ -43,6 +43,9 @@ class Arranged:
     sheet: Sheet
     layout: Layout
     transposition: Transposition
+    candidates: tuple[Transposition, ...]
+    """The keys considered, best first (one if --transpose): the chosen
+    one is the first whose layout fits."""
 
 
 def arrange(
@@ -114,7 +117,7 @@ def arrange(
             to_mm(sheet.page.height) - to_mm(style.footer),
         )
         layout = replace(layout, legend=legend)
-        return Arranged(shifted, sheet, layout, key)
+        return Arranged(shifted, sheet, layout, key, tuple(keys[:MAX_KEYS]))
     assert error is not None
     raise error
 
