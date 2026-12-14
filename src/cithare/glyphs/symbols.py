@@ -12,6 +12,8 @@ Units: staff spaces, y down, relative to the symbol's reference point:
   around.
 """
 
+from __future__ import annotations
+
 import math
 from dataclasses import dataclass, replace
 from enum import Enum, auto

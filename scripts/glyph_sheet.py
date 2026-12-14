@@ -5,6 +5,8 @@ through their anchors.
     uv run python scripts/glyph_sheet.py OUT.pdf
 """
 
+from __future__ import annotations
+
 import argparse
 from pathlib import Path
 

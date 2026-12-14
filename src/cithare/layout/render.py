@@ -4,6 +4,8 @@ The context is scaled once so that user units are millimetres; everything
 below draws in page millimetres, y down.
 """
 
+from __future__ import annotations
+
 import itertools
 import math
 from pathlib import Path
