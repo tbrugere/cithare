@@ -1,0 +1,33 @@
+# Tests, types and lint, on every push and pull request; also run by
+# publish.yml before a release.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.13", "3.14"]  # requires-python's lowest, and ours
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Cairo, for pycairo built from source
+        run: sudo apt-get update && sudo apt-get install -y libcairo2-dev pkg-config
+      - run: uv sync --locked
+      - run: uv run pytest
+      # Not the window: wxPython has no Linux wheel on PyPI (built from
+      # source, far too long), so the gui extra is not installed here.
+      - run: uv run ty check --exclude src/cithare/gui
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
