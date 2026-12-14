@@ -71,7 +71,7 @@ SCORE: dict[str, tuple[str, str]] = {
     "stats": (
         "Statistiques",
         "Afficher le bilan : tonalité, accords et ce qu'ils demandent, valeurs "
-        "de notes, place sur la page, options à essayer",
+        "de notes, encart des accords, options à essayer",
     ),
 }
 

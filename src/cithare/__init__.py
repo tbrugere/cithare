@@ -131,11 +131,11 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         action="store_true",
         help="open the PDF once written",
     )
-    main_group.add_argument(
+    advanced.add_argument(
         "--stats",
         action="store_true",
         help="print what the run gives, as YAML: key, chords and what they "
-        "ask, note values, page use, and hints of options to try",
+        "ask, note values, the chord box, and hints of options to try",
     )
     return parser
 
