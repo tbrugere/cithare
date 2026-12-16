@@ -116,8 +116,10 @@ def _has_notes(part: stream.Stream) -> bool:
 
 def _title(parsed: stream.Stream, path: Path) -> str:
     metadata = parsed.metadata
-    if metadata is not None and metadata.title:
-        return str(metadata.title)
+    # bestTitle: the title, else the movement's name (where music21 puts a
+    # MusicXML <movement-title> alone, or with <work-title>).
+    if metadata is not None and metadata.bestTitle:
+        return str(metadata.bestTitle)
     return path.stem
 
 

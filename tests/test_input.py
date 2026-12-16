@@ -242,3 +242,15 @@ def test_navigation_from_musicxml() -> None:
     ]
     # music21 drops them from ABC.
     assert read_score(DATA / "repeats.abc").navigation == []
+
+
+def test_title_from_movement_title(tmp_path: Path) -> None:
+    """A MusicXML title given as <movement-title> alone."""
+    text = (DATA / "tune.musicxml").read_text()
+    text = text.replace("<work-title>Air MusicXML</work-title>", "")
+    text = text.replace("<score-partwise", "<score-partwise", 1).replace(
+        "<part-list>", "<movement-title>Mouvement</movement-title><part-list>", 1
+    )
+    path = tmp_path / "file-name.musicxml"
+    path.write_text(text)
+    assert read_score(path).title == "Mouvement"
