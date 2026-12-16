@@ -36,6 +36,8 @@ STEM_THICKNESS = 0.12  # Bravura's engraving default
 DOT_GAP = 0.3  # between the head (or rest) and the first dot
 DOT_SPACING = 0.7  # centre to centre, between two dots
 DOT_DROP = 0.4  # dots sit lower right of the head, as in the examples
+TUPLET_SCALE = 0.6  # tuplet numbers, smaller than in engraving: one per note
+TUPLET_GAP = 0.2  # between the number and the stem (or the rest)
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,10 @@ class NoteSymbol:
     """From the head's stem anchor up; None for a whole note."""
     flag: Glyph | None = None
     dots: int = 0
+    tuplet: int | None = None
+    """Number of the tuplet the note is in (3 for a triplet), drawn small
+    left of the stem's top: on every note of the tuplet, since the notes
+    of a group may lie far apart on the sheet."""
 
 
 @dataclass(frozen=True)
@@ -53,6 +59,8 @@ class RestSymbol:
     angle: float = 0.0
     """Degrees, clockwise."""
     dots: int = 0
+    tuplet: int | None = None
+    """As for a note, drawn above the rest."""
 
 
 type Symbol = NoteSymbol | RestSymbol
@@ -96,6 +104,11 @@ RESTS: tuple[RestSymbol, ...] = (
 def dotted[T: (NoteSymbol, RestSymbol)](symbol: T, dots: int = 1) -> T:
     """`symbol` with `dots` augmentation dots."""
     return replace(symbol, dots=dots)
+
+
+def with_tuplet[T: (NoteSymbol, RestSymbol)](symbol: T, number: int) -> T:
+    """`symbol` marked as in a tuplet of `number` notes."""
+    return replace(symbol, tuplet=number)
 
 
 # --- Geometry
@@ -167,6 +180,54 @@ def _dot_box(x: float, y: float) -> BBox:
     return _shift(smufl.AUGMENTATION_DOT.bbox, x - dx, y - dy)
 
 
+def _tuplet_glyphs(symbol: Symbol) -> list[tuple[Glyph, float, float]]:
+    """The tuplet number's digits, each with its origin (relative to the
+    reference point), drawn at `TUPLET_SCALE`."""
+    if symbol.tuplet is None:
+        return []
+    digits = [smufl.TUPLET_DIGITS[int(d)] for d in str(symbol.tuplet)]
+    k = TUPLET_SCALE
+    width = sum(g.bbox.right - g.bbox.left for g in digits) * k
+    top = min(g.bbox.top for g in digits) * k
+    bottom = max(g.bbox.bottom for g in digits) * k
+    match symbol:
+        case NoteSymbol():
+            parts = _note_parts(symbol)
+            if parts.stem is not None:
+                x, _, y_top = parts.stem
+                right, y = x - STEM_THICKNESS / 2 - TUPLET_GAP, y_top - top
+            else:  # whole note: above the head
+                head = _shift(symbol.head.bbox, *parts.head_origin)
+                right, y = width / 2, head.top - TUPLET_GAP - bottom
+        case RestSymbol():
+            box = _rotate(
+                _shift(symbol.glyph.bbox, *(-c for c in _centre(symbol.glyph))),
+                symbol.angle,
+            )
+            right, y = width / 2, box.top - TUPLET_GAP - bottom
+        case _:
+            assert_never(symbol)
+    placed = []
+    x = right - width
+    for g in digits:
+        placed.append((g, x - g.bbox.left * k, y))
+        x += (g.bbox.right - g.bbox.left) * k
+    return placed
+
+
+def _tuplet_boxes(symbol: Symbol) -> list[BBox]:
+    k = TUPLET_SCALE
+    return [
+        BBox(
+            ox + g.bbox.left * k,
+            oy + g.bbox.top * k,
+            ox + g.bbox.right * k,
+            oy + g.bbox.bottom * k,
+        )
+        for g, ox, oy in _tuplet_glyphs(symbol)
+    ]
+
+
 def bbox(symbol: Symbol) -> BBox:
     """Bounding box around the reference point, in staff spaces."""
     match symbol:
@@ -180,12 +241,13 @@ def bbox(symbol: Symbol) -> BBox:
             if parts.flag_origin is not None and symbol.flag is not None:
                 boxes.append(_shift(symbol.flag.bbox, *parts.flag_origin))
             boxes.extend(_dot_box(x, y) for x, y in parts.dots)
-            return _union(boxes)
+            return _union([*boxes, *_tuplet_boxes(symbol)])
         case RestSymbol():
             cx, cy = _centre(symbol.glyph)
             box = _rotate(_shift(symbol.glyph.bbox, -cx, -cy), symbol.angle)
             dots = _dot_centres(box.right, 0.0, symbol.dots)
-            return _union([box, *(_dot_box(x, y) for x, y in dots)])
+            dot_boxes = [_dot_box(x, y) for x, y in dots]
+            return _union([box, *dot_boxes, *_tuplet_boxes(symbol)])
         case _:
             assert_never(symbol)
 
@@ -199,7 +261,7 @@ def core_bbox(symbol: Symbol) -> BBox:
             cx, cy = _centre(symbol.head)
             return _shift(symbol.head.bbox, -cx, -cy)
         case RestSymbol():
-            return bbox(replace(symbol, dots=0))
+            return bbox(replace(symbol, dots=0, tuplet=None))
         case _:
             assert_never(symbol)
 
@@ -294,7 +356,7 @@ def draw_symbol[S: cairo.Surface](
             dots = parts.dots
         case RestSymbol():
             draw_glyph(cr, symbol.glyph, x, y, size, Placement.CENTER, symbol.angle)
-            right = bbox(replace(symbol, dots=0)).right
+            right = bbox(replace(symbol, dots=0, tuplet=None)).right
             dots = _dot_centres(right, 0.0, symbol.dots)
         case _:
             assert_never(symbol)
@@ -307,3 +369,5 @@ def draw_symbol[S: cairo.Surface](
             size,
             Placement.CENTER,
         )
+    for glyph, ox, oy in _tuplet_glyphs(symbol):
+        draw_glyph(cr, glyph, x + ox * size, y + oy * size, size * TUPLET_SCALE)

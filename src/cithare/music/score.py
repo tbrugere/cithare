@@ -17,7 +17,7 @@ from typing import Protocol, Self
 
 from cithare.glyphs import symbols
 from cithare.glyphs.symbols import Symbol
-from cithare.music.durations import NoteValue, written_value
+from cithare.music.durations import NoteValue, Tuplet, written_value
 
 
 class Step(Enum):
@@ -151,6 +151,11 @@ class Event(Protocol):
         `cithare.music.durations.written_value`): longer notes are tied."""
         ...
 
+    @property
+    def tuplet(self) -> Tuplet | None:
+        """The tuplet the event is in, if any: (3, 2) for a triplet."""
+        ...
+
     def glyph_options(self) -> Sequence[Symbol]:
         """Symbols this event may be drawn with, preferred first. Never
         empty."""
@@ -192,10 +197,10 @@ _REST_SYMBOLS = {
 }
 
 
-def _check_duration(duration: Fraction) -> None:
+def _check_duration(duration: Fraction, tuplet: Tuplet | None) -> None:
     if duration <= 0:
         raise ValueError(f"non-positive duration {duration}")
-    written_value(duration)  # raises if it needs a tie
+    written_value(duration, tuplet)  # raises if it needs a tie
 
 
 @isevent
@@ -206,13 +211,15 @@ class Note:
     tied_to_next: bool = False
     """Held into the next event, which must be a note of the same pitch. On
     the sheet the tie is drawn as parentheses."""
+    tuplet: Tuplet | None = None
+    """In a triplet...: drawn with the tuplet's number."""
 
     def __post_init__(self) -> None:
-        _check_duration(self.duration)
+        _check_duration(self.duration, self.tuplet)
 
     def glyph_options(self) -> Sequence[Symbol]:
-        value, dots = written_value(self.duration)
-        return [symbols.dotted(_NOTE_SYMBOLS[value], dots)]
+        value, dots = written_value(self.duration, self.tuplet)
+        return [_in_tuplet(symbols.dotted(_NOTE_SYMBOLS[value], dots), self.tuplet)]
 
     def constraint(self) -> Constraint:
         return OnString(self.pitch)
@@ -222,20 +229,28 @@ class Note:
 @dataclass(frozen=True)
 class Rest:
     duration: Fraction
+    tuplet: Tuplet | None = None
 
     def __post_init__(self) -> None:
-        _check_duration(self.duration)
+        _check_duration(self.duration, self.tuplet)
 
     def glyph_options(self) -> Sequence[Symbol]:
-        match written_value(self.duration):
+        match written_value(self.duration, self.tuplet):
             case (NoteValue.QUARTER, 0):
                 # Upright, then lying where space is short (as in the examples).
-                return [symbols.QUARTER_REST, symbols.HORIZONTAL_QUARTER_REST]
+                options = [symbols.QUARTER_REST, symbols.HORIZONTAL_QUARTER_REST]
             case (value, dots):
-                return [symbols.dotted(_REST_SYMBOLS[value], dots)]
+                options = [symbols.dotted(_REST_SYMBOLS[value], dots)]
+        return [_in_tuplet(o, self.tuplet) for o in options]
 
     def constraint(self) -> Constraint:
         return Free()
+
+
+def _in_tuplet[T: (symbols.NoteSymbol, symbols.RestSymbol)](
+    symbol: T, tuplet: Tuplet | None
+) -> T:
+    return symbol if tuplet is None else symbols.with_tuplet(symbol, tuplet[0])
 
 
 class ChordKind(Enum):

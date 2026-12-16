@@ -391,3 +391,24 @@ rien (avertissement).
 
 Pistes : d'autres ordres de passe (heuristiques), accélérer les tests de
 collision si les morceaux réels sont lents, repli « écrire plus petit ».
+
+### Triolets et autres n-olets (2026-12-16)
+
+En notation classique, un triolet se signale par un « 3 » sur un crochet ou
+une ligature au-dessus de ses trois notes. Ici, les notes d'un groupe
+peuvent être loin l'une de l'autre sur la feuille : un crochet n'aurait pas
+de sens. Un « 3 » sur la note du milieu ne marche pas non plus, car on
+commence le groupe avant d'avoir vu cette note.
+
+Décision : un petit chiffre (le nombre du n-olet, glyphes SMuFL `tupletN`, à
+0,6 fois leur taille) sur **chaque** note ou silence du groupe. Il est à
+gauche du haut de la hampe, le crochet étant à droite ; il est au-dessus de
+la tête pour une ronde, et au-dessus du glyphe pour un silence. Il fait
+partie de la boîte du symbole, donc la mise en page le garde dégagé. Sur une
+croche, il tient dans le rectangle formé par la tête et la hampe, et ne
+coûte aucune place.
+
+Les notes d'un n-olet gardent leur durée réelle (1/3 de noire pour une
+croche de triolet) et le rapport (3, 2) ; la valeur écrite s'en déduit. Elles
+ne fusionnent jamais (liaisons, silences) : une fusion changerait le groupe.
+Les n-olets imbriqués sont refusés.

@@ -142,6 +142,8 @@ REPEAT_DOTS = BY_NAME["repeatDots"]
 REPEAT_DOT = BY_NAME["repeatDot"]
 SEGNO = BY_NAME["segno"]
 CODA = BY_NAME["coda"]
+TUPLET_DIGITS = tuple(BY_NAME[f"tuplet{d}"] for d in range(10))
+"""Tuplet numbers, 0 to 9."""
 
 ALL: tuple[Glyph, ...] = tuple(BY_NAME.values())
 """Every glyph, in the order of the data file."""

@@ -104,3 +104,32 @@ def test_core_bbox_is_the_head() -> None:
     assert (core.top + core.bottom) / 2 == pytest.approx(0)
     rest = symbols.QUARTER_REST
     assert symbols.core_bbox(rest) == symbols.bbox(rest)
+
+
+def _contains(outer: smufl.BBox, inner: smufl.BBox) -> bool:
+    return (
+        outer.left <= inner.left
+        and outer.top <= inner.top
+        and inner.right <= outer.right
+        and inner.bottom <= outer.bottom
+    )
+
+
+def test_tuplet_number_in_the_box() -> None:
+    """The number is in the symbol's box (the layout keeps it clear): left
+    of an eighth's stem, inside the box of head and stem; above a whole
+    note or a rest, which it makes taller."""
+    eighth = symbols.with_tuplet(symbols.EIGHTH_NOTE, 3)
+    assert bbox(eighth) == bbox(symbols.EIGHTH_NOTE)
+    for number in symbols._tuplet_boxes(eighth):
+        assert _contains(bbox(eighth), number)
+    whole = symbols.with_tuplet(symbols.WHOLE_NOTE, 3)
+    rest = symbols.with_tuplet(symbols.EIGHTH_REST, 3)
+    assert bbox(whole).top < bbox(symbols.WHOLE_NOTE).top
+    assert bbox(rest).top < bbox(symbols.EIGHTH_REST).top
+    assert symbols.core_bbox(rest) == symbols.core_bbox(symbols.EIGHTH_REST)
+
+
+def test_triplet_written_value() -> None:
+    assert written_value(Fraction(1, 3), (3, 2)) == (NoteValue.EIGHTH, 0)
+    assert written_value(Fraction(2, 3), (3, 2)) == (NoteValue.QUARTER, 0)

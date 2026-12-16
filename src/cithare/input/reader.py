@@ -3,7 +3,7 @@
 Only the melody of one part is kept, with its chord symbols, bars, repeat
 signs and endings (not expanded), segno, coda and jumps (MusicXML only:
 music21 drops them from ABC). Anything we
-cannot represent yet (polyphony, grace notes, tuplets...) is reported: a
+cannot represent yet (polyphony, grace notes, nested tuplets...) is reported: a
 warning when it can be dropped, an `InputError` when it cannot.
 """
 
@@ -24,7 +24,7 @@ from music21 import (
 )
 
 from cithare.input.measures import MeasureRange
-from cithare.music.durations import split_duration
+from cithare.music.durations import Tuplet, split_duration
 from cithare.music.score import (
     Chord,
     ChordChange,
@@ -117,9 +117,11 @@ def _has_notes(part: stream.Stream) -> bool:
 def _title(parsed: stream.Stream, path: Path) -> str:
     metadata = parsed.metadata
     # bestTitle: the title, else the movement's name (where music21 puts a
-    # MusicXML <movement-title> alone, or with <work-title>).
-    if metadata is not None and metadata.bestTitle:
-        return str(metadata.bestTitle)
+    # MusicXML <movement-title> alone, or with <work-title>); without
+    # either, music21 names the movement after the file.
+    title = metadata.bestTitle if metadata is not None else None
+    if title and title != path.name:
+        return str(title)
     return path.stem
 
 
@@ -174,14 +176,29 @@ def _timed[T: note.GeneralNote](
     return sorted(found, key=lambda pair: pair[0])
 
 
-def _pieces(duration: Fraction, element: note.GeneralNote) -> list[Fraction]:
+def _pieces(
+    duration: Fraction, element: note.GeneralNote, tuplet: Tuplet | None = None
+) -> list[Fraction]:
+    """Durations of the tied notes writing `duration`, in `tuplet` if any."""
+    ratio = Fraction(1) if tuplet is None else Fraction(tuplet[0], tuplet[1])
     try:
-        return split_duration(duration)
+        return [d / ratio for d in split_duration(duration * ratio)]
     except ValueError as e:
         raise InputError(
             f"{_where(element)}: duration {duration} cannot be written "
-            "(tuplets and notes shorter than a 16th are not supported yet)"
+            "(notes shorter than a 16th are not supported yet)"
         ) from e
+
+
+def _tuplet(element: note.GeneralNote) -> Tuplet | None:
+    """The tuplet `element` is in, as (actual, normal) notes."""
+    tuplets = element.duration.tuplets
+    if not tuplets:
+        return None
+    if len(tuplets) > 1:
+        raise InputError(f"{_where(element)}: nested tuplets are not supported")
+    t = tuplets[0]
+    return (int(t.numberNotesActual), int(t.numberNotesNormal))
 
 
 def _bars(part: stream.Stream, end: Fraction, window: _Window | None) -> list[Fraction]:
@@ -298,7 +315,10 @@ def _melody(part: stream.Stream, window: _Window | None) -> list[Event]:
             melody.extend(Rest(d) for d in _pieces(offset - time, element))
         match element:
             case note.Rest():
-                melody.extend(Rest(d) for d in _pieces(duration, element))
+                tuplet = _tuplet(element)
+                melody.extend(
+                    Rest(d, tuplet) for d in _pieces(duration, element, tuplet)
+                )
             case note.Note() | chord.Chord():
                 melody.extend(_notes(element, duration))
             case _:
@@ -323,9 +343,10 @@ def _notes(element: note.Note | chord.Chord, duration: Fraction) -> list[Note]:
     else:
         top = element.pitch
     tied = element.tie is not None and element.tie.type in ("start", "continue")
-    pieces = _pieces(duration, element)
+    tuplet = _tuplet(element)
+    pieces = _pieces(duration, element, tuplet)
     return [
-        Note(d, Pitch(top.midi), tied_to_next=tied or i < len(pieces) - 1)
+        Note(d, Pitch(top.midi), tied or i < len(pieces) - 1, tuplet)
         for i, d in enumerate(pieces)
     ]
 

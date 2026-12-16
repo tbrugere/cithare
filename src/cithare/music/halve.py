@@ -20,7 +20,7 @@ def halve_durations(score: Score) -> Score:
     melody: list[Event] = []
     for i, event in enumerate(score.melody):
         try:
-            written_value(event.duration * half)
+            written_value(event.duration * half, event.tuplet)
         except ValueError as e:
             raise ValueError(
                 f"cannot halve the durations: event {i + 1} would be too short"

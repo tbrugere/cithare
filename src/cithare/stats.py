@@ -129,10 +129,13 @@ def _play(chord: Chord, play: Playability) -> str:
 
 def _rhythm(score: Score) -> dict[str, Any]:
     """How many events of each written value, longest first."""
-    values: Counter[tuple[NoteValue, int]] = Counter()
+    values: Counter[tuple[NoteValue, int, bool]] = Counter()
     for event in score.melody:
-        values[written_value(event.duration)] += 1
-    ordered = sorted(values, key=lambda v: -v[0].value * (2 - Fraction(1, 2 ** v[1])))
+        value, dots = written_value(event.duration, event.tuplet)
+        values[value, dots, event.tuplet is not None] += 1
+    ordered = sorted(
+        values, key=lambda v: (-v[0].value * (2 - Fraction(1, 2 ** v[1])), v[2])
+    )
     shortest = ordered[-1] if ordered else None
     return {
         "values": {_value_name(v): values[v] for v in ordered},
@@ -141,11 +144,10 @@ def _rhythm(score: Score) -> dict[str, Any]:
     }
 
 
-def _value_name(value: tuple[NoteValue, int]) -> str:
-    base, dots = value
-    return ("double-dotted " if dots == 2 else "dotted " if dots else "") + (
-        base.name.lower()
-    )
+def _value_name(value: tuple[NoteValue, int, bool]) -> str:
+    base, dots, tuplet = value
+    dotted = "double-dotted " if dots == 2 else "dotted " if dots else ""
+    return dotted + base.name.lower() + (" (tuplet)" if tuplet else "")
 
 
 def _page(done: Arranged) -> dict[str, Any]:
@@ -164,7 +166,9 @@ def _page(done: Arranged) -> dict[str, Any]:
 def _hints(result: dict[str, Any], score: Score, play: Playability) -> list[str]:
     hints: list[str] = []
     values = Counter(
-        written_value(n.duration)[0] for n in score.melody if isinstance(n, Note)
+        written_value(n.duration, n.tuplet)[0]
+        for n in score.melody
+        if isinstance(n, Note)
     )
     if values and values.most_common(1)[0][0].value >= NoteValue.HALF.value:
         hints.append(

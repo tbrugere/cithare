@@ -8,7 +8,7 @@ string is plucked once, and one glyph takes less room than two.
 
 Two events merge only when a single value, with at most one dot unless
 asked, writes their total, and nothing falls between them: a bar line, a chord change, a
-repeat sign, an ending, a jump.
+repeat sign, an ending, a jump. Notes and rests of tuplets never merge.
 """
 
 from dataclasses import replace
@@ -52,6 +52,8 @@ def merge_ties(score: Score, *, bars: bool = True, max_dots: int = 1) -> Score:
             isinstance(last, Note)
             and last.tied_to_next
             and isinstance(event, Note)
+            and last.tuplet is None
+            and event.tuplet is None
             and time not in marks
             and _writable(last.duration + event.duration, max_dots)
         ):
@@ -137,11 +139,13 @@ def _with_rest(
     """Where (index of its first event) and what the note that `rest`
     merges into becomes, if it does."""
     last = melody[-1] if melody else None
-    if not isinstance(last, Note) or last.tied_to_next:
+    if not isinstance(last, Note) or last.tied_to_next or rest.tuplet is not None:
         return None
     first = len(melody) - 1
     while first > 0 and _tied(melody[first - 1]):
         first -= 1
+    if any(isinstance(e, Note) and e.tuplet is not None for e in melody[first:]):
+        return None  # a tuplet keeps its notes
     held = sum((e.duration for e in melody[first:]), Fraction(0))
     if rest.duration > held * REST_SHARE:
         return None

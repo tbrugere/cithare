@@ -19,11 +19,22 @@ class NoteValue(Enum):
     SIXTEENTH = Fraction(1, 4)
 
 
-def written_value(duration: Fraction) -> tuple[NoteValue, int]:
-    """Base value and number of dots of a single (untied) note or rest.
+type Tuplet = tuple[int, int]
+"""(actual, normal): `actual` notes in the time of `normal`, (3, 2) for a
+triplet. A note of a tuplet lasts its written value times normal/actual."""
+
+
+def written_value(
+    duration: Fraction, tuplet: Tuplet | None = None
+) -> tuple[NoteValue, int]:
+    """Base value and number of dots of a single (untied) note or rest,
+    lasting `duration`, in `tuplet` if any (a triplet eighth lasts 1/3).
 
     Raises ValueError if `duration` needs a tie, like 5 quarter notes.
     """
+    if tuplet is not None:
+        actual, normal = tuplet
+        duration = duration * actual / normal
     for dots in range(MAX_DOTS + 1):
         # n dots multiply the base by 2 - 1/2^n.
         base = duration / (2 - Fraction(1, 2**dots))

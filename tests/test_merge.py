@@ -177,3 +177,17 @@ def test_across_bars_without_measures() -> None:
     score = Score("b", melody, bars=[Fraction(0), Fraction(2)])
     assert durations(simplify_rhythm(score)) == [2, 2]
     assert durations(simplify_rhythm(score, bars=False)) == [4]
+
+
+def test_tuplets_never_merge() -> None:
+    third = Fraction(1, 3)
+    triplet = (3, 2)
+    melody: list[Event] = [
+        Note(third, Pitch(60), tied_to_next=True, tuplet=triplet),
+        Note(third * 2, Pitch(60), tuplet=triplet),  # tied: a quarter in all
+        Note(Fraction(1), Pitch(62)),
+        Rest(third, tuplet=triplet),
+        Rest(third * 2, tuplet=triplet),
+    ]
+    score = Score("s", melody)
+    assert simplify_rhythm(score).melody == melody

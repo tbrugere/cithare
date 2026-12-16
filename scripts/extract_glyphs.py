@@ -49,6 +49,7 @@ GLYPHS = [
     ("repeatDot", 0xE044),
     ("segno", 0xE047),
     ("coda", 0xE048),
+    *((f"tuplet{d}", 0xE880 + d) for d in range(10)),
 ]
 
 OUT_PATH = "src/cithare/glyphs/glyphs.json"

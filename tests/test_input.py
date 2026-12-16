@@ -97,9 +97,19 @@ def test_long_note_split_into_ties(tmp_path: Path) -> None:
     assert isinstance(s.melody[1], Note) and s.melody[1].pitch == Pitch(60)
 
 
-def test_tuplets_rejected(tmp_path: Path) -> None:
+def test_triplet(tmp_path: Path) -> None:
     f = tmp_path / "triplet.abc"
     f.write_text("X:1\nT:t\nM:2/4\nL:1/8\nK:C\n(3CDE F2 |]\n")
+    s = read_score(f)
+    triplet = s.melody[:3]
+    assert all(isinstance(e, Note) and e.tuplet == (3, 2) for e in triplet)
+    assert [e.duration for e in triplet] == [Fraction(1, 3)] * 3
+    assert s.melody[3].tuplet is None
+
+
+def test_too_short_rejected(tmp_path: Path) -> None:
+    f = tmp_path / "short.abc"
+    f.write_text("X:1\nT:t\nM:2/4\nL:1/32\nK:C\nCDEF G8 A4 |]\n")
     with pytest.raises(InputError, match="measure"):
         read_score(f)
 
@@ -254,3 +264,10 @@ def test_title_from_movement_title(tmp_path: Path) -> None:
     path = tmp_path / "file-name.musicxml"
     path.write_text(text)
     assert read_score(path).title == "Mouvement"
+
+
+def test_title_from_file_name(tmp_path: Path) -> None:
+    text = (DATA / "tune.musicxml").read_text()
+    path = tmp_path / "file-name.musicxml"
+    path.write_text(text.replace("<work-title>Air MusicXML</work-title>", ""))
+    assert read_score(path).title == "file-name"

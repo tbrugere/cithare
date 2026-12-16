@@ -32,7 +32,7 @@ def test_sane_bbox(g: Glyph) -> None:
 
 def test_unique_names() -> None:
     names = [g.name for g in smufl.ALL]
-    assert len(names) == len(set(names)) == 19
+    assert len(names) == len(set(names)) == 29
 
 
 def test_black_head_stem_anchors() -> None:
