@@ -95,7 +95,7 @@ def _chords(score: Score, play: Playability) -> list[dict[str, Any]]:
     """Each chord, in order of first appearance: how often, how long (in
     quarter notes), and what it asks of the player."""
     starts = [c.offset for c in score.chords]
-    ends = [*starts[1:], score.duration]
+    ends = [*starts[1:], score.duration] if starts else []
     changes: Counter[Chord] = Counter()
     held: dict[Chord, Fraction] = {}
     for change, end in zip(score.chords, ends, strict=True):

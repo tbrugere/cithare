@@ -101,3 +101,10 @@ def test_command_prints_yaml(
     figures = yaml.safe_load(capsys.readouterr().out)
     assert figures["title"] == "Petit air de test"
     assert (tmp_path / "out.pdf").exists()
+
+
+def test_no_chords() -> None:
+    read = _score(*[Chord(PitchClass.parse("C"))] * 4)
+    read.chords = []
+    done = arrange(read, Config())  # the key chosen with no chords
+    assert stats(read, done, automatic_key=False)["chords"] == []

@@ -29,6 +29,7 @@ pycairo has to build from source).
     uv sync --extra gui && uv run cithare-gui           # Gooey window: score and config tabs
     uv run python scripts/build_windows.py              # dist/Cithare-windows-x64.zip, from any OS
     git tag v0.1.0 && git push origin v0.1.0            # publish to PyPI (.github/workflows/publish.yml)
+    cd skill && zip -r cithare.zip cithare              # Claude skill (skill/cithare/SKILL.md), for claude.ai
 
 Instrument geometry (lowest note, string spacing, wall angle, lowest string
 length, chord groups) and page settings live in

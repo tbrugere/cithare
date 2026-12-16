@@ -18,3 +18,4 @@ dist/
 # direnv: local env
 .envrc
 .claude/worktrees/
+skill/*.zip

@@ -134,6 +134,8 @@ def _held(score: Score) -> list[tuple[Chord, Fraction]]:
     the end of the melody)."""
     end = sum((e.duration for e in score.melody), Fraction(0))
     starts = [c.offset for c in score.chords]
+    if not starts:
+        return []
     return [
         (c.chord, stop - c.offset)
         for c, stop in zip(score.chords, [*starts[1:], end], strict=True)
