@@ -36,7 +36,12 @@ def test_partial_and_units_converted() -> None:
         "instrument:\n  string_spacing: 9 degree\n",  # wrong dimension
         "instrument:\n  wall_angle: 57 mm\n",
         "instrument:\n  lowest_note: H4\n",
-        "instrument:\n  strings: 21\n",  # unknown key
+        "instrument:\n  string_count: 21\n",  # unknown key
+        "page:\n  width: 420 297 mm\n",
+        "page:\n  width: ' mm'\n",
+        "instrument:\n  strings: 0\n",
+        "instrument:\n  strings: 9 mm\n",
+        "instrument:\n  lowest_string_length: 477 mm\n",  # replaced
         "pages:\n  width: 210 mm\n",  # unknown section
         "- a list\n",
     ],
@@ -71,7 +76,7 @@ def test_chords() -> None:
 
 
 def test_angle_needs_a_unit() -> None:
-    with pytest.raises(ConfigError, match="not in a unit like"):
+    with pytest.raises(ConfigError, match="with a unit"):
         parse("instrument:\n  wall_angle: '5'\n")
 
 
@@ -93,3 +98,9 @@ def test_config_subcommand(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     with pytest.raises(SystemExit):
         run(["--config", str(path), "--wall-angle", "5"])
     assert load(path) == conf
+
+
+def test_strings_round_trip() -> None:
+    conf = parse("instrument:\n  strings: 21\n")
+    assert conf.instrument.strings == 21
+    assert parse(dump(conf)) == conf

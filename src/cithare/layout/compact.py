@@ -153,10 +153,7 @@ class _Compactor:
         self._tried_at = [0] * len(xs)
         self._blocked_by: list[set[int] | None] = [None] * len(xs)
         self._blockers: set[int] = set()
-        self.wall0 = to_mm(sheet.wall_y(Q_(0.0, mm)))
-        self.wall_slope = (
-            to_mm(sheet.wall_y(sheet.page.width)) - self.wall0
-        ) / self.width
+        self.wall = sheet.wall_mm()
         self.xs = xs
         self.options = options
         self.choice = [0] * len(xs)
@@ -216,10 +213,16 @@ class _Compactor:
                 y = max(y, self.ys[i - 1] + MOVE_EPS)
             # Below the cut line.
             for r in option.rects:
-                wall = self.wall0 + self.wall_slope * (self.xs[i] + r.right)
+                wall = self._wall(self.xs[i] + r.right)
                 y = max(y, wall - r.top)
             self._set(i, 0, y)
             previous_bottom = max(r.bottom for r in self.rects[i])
+
+    def _wall(self, x: float) -> float:
+        """Ordinate of the frame (cut line) at `x`; it only goes down to the
+        right, so a box is below it when its top right corner is."""
+        flat, a, b = self.wall
+        return max(flat, a + b * x)
 
     # --- Validity of event i at (option, y), everything else fixed
 
@@ -228,7 +231,7 @@ class _Compactor:
         for r in rects:
             if r.left < 0 or r.right > self.width:
                 return math.inf
-            wall = self.wall0 + self.wall_slope * r.right
+            wall = self._wall(r.right)
             jump = max(jump, self.top - r.top, wall - r.top)
         return jump
 
@@ -453,7 +456,7 @@ class _Compactor:
             return None
         lowest = window_top
         for r in own:
-            wall = self.wall0 + self.wall_slope * r.right
+            wall = self._wall(r.right)
             lowest = max(lowest, self.top - r.top, wall - r.top)
         if lowest > current - self.step:
             return None
@@ -697,7 +700,7 @@ def _anneal(c: _Compactor, sheet: Sheet, style: Style, page_bottom: float) -> No
         top=c.top,
         bottom=page_bottom,
         width=c.width,
-        wall=(c.wall0, c.wall_slope),
+        wall=c.wall,
         measures=measures,
         energy=style.energy,
         max_rise=c.max_rise,

@@ -88,13 +88,23 @@ CONFIG: dict[str, tuple[str, str]] = {
         "Espacement des cordes",
         "Entre deux cordes voisines, ex. 9 mm",
     ),
-    "instrument__wall_angle": (
-        "Pente de la paroi",
-        "Angle avec l'horizontale de la paroi où butent les cordes, ex. 57 degree",
+    "instrument__strings": (
+        "Nombre de cordes",
+        "Cordes mélodiques, chromatiques depuis la plus grave, ex. 25",
     ),
-    "instrument__lowest_string_length": (
-        "Longueur de la corde la plus grave",
-        "Du pied de la corde à la paroi, ex. 477 mm",
+    "instrument__frame_height": (
+        "Hauteur du cadre",
+        "Du pied des cordes à la partie horizontale du cadre : la longueur "
+        "des cordes les plus longues, ex. 477 mm",
+    ),
+    "instrument__slope_start": (
+        "Début de la pente",
+        "De la corde la plus grave à l'endroit où le cadre commence à "
+        "descendre, en travers des cordes, ex. 0 mm",
+    ),
+    "instrument__wall_angle": (
+        "Pente du cadre",
+        "Angle avec l'horizontale de la partie en pente, ex. 57 degree",
     ),
     "instrument__chords": (
         "Groupes d'accords",

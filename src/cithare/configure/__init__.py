@@ -20,11 +20,13 @@ KEYS: tuple[tuple[str, str], ...] = (
 )
 """(section, key) of every key of the file."""
 
-_EXAMPLES = {
-    "lowest_note": "C4",
-    "wall_angle": "57 degree",
-    "chords": "C G D A E F",
-}
+_DEFAULTS = config.values(config.Config())
+
+
+def _example(section: str, key: str) -> str:
+    """The default value, as given on the command line."""
+    value = _DEFAULTS[section][key]
+    return " ".join(map(str, value)) if isinstance(value, list) else str(value)
 
 
 def option(section: str, key: str) -> str:
@@ -58,7 +60,7 @@ def get_argument_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
             dest=dest(section, key),
             default=None,
             metavar="VALUE",
-            help=f"{section}.{key}, e.g. {_EXAMPLES.get(key, '9 mm')!r}",
+            help=f"{section}.{key}, e.g. {_example(section, key)!r}",
         )
     return parser
 

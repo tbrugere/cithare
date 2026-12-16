@@ -142,16 +142,22 @@ def _leftmost(score: Score, conf: Config) -> Pitch:
 
 def _fits(score: Score, conf: Config, leftmost: Pitch | None) -> Callable[[int], bool]:
     """Whether the melody shifted by some semitones fits on the strings:
-    not below the instrument (or `leftmost`), within the page width."""
+    not below the instrument (or `leftmost`), nor above it, within the page
+    width."""
     notes = [n.pitch.midi for n in score.notes()]
     low, high = min(notes), max(notes)
     lowest = conf.instrument.lowest_note
     strings = Sheet(conf.instrument, conf.page, leftmost=lowest).string_count()
     floor = (leftmost or lowest).midi
+    ceiling = conf.instrument.highest_note.midi
 
     def fits(shift: int) -> bool:
         first = leftmost.midi if leftmost is not None else low + shift
-        return low + shift >= floor and high + shift < first + strings
+        return (
+            low + shift >= floor
+            and high + shift <= ceiling
+            and high + shift < first + strings
+        )
 
     return fits
 

@@ -9,8 +9,10 @@ parsed by Pint:
     instrument:
       lowest_note: C4
       string_spacing: 9 mm
-      wall_angle: 57 degree        # from the horizontal
-      lowest_string_length: 477 mm
+      strings: 25                  # melody strings
+      frame_height: 477 mm         # feet of the strings to the frame
+      slope_start: 0 mm            # lowest string to where the frame slopes
+      wall_angle: 57 degree        # of the slope, from the horizontal
       chords: [C, G, D, A, E, F]   # roots of the major chord groups
     page:
       width: 210 mm
@@ -19,6 +21,7 @@ parsed by Pint:
 """
 
 import os
+import re
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
@@ -46,8 +49,13 @@ def default_path() -> Path:
     return Path(base) / "cithare" / "config.yaml"
 
 
+_ONE_NUMBER = re.compile(r"\s*[-+]?(\d+(\.\d*)?|\.\d+)\s*[^\d\s.+-][^\d]*")
+"""One number, then a unit: Pint would read '420 297 mm' as a product, and
+' mm' as 1 mm."""
+
+
 def _quantity(where: str, raw: object, like: pint.Quantity) -> pint.Quantity:
-    if not isinstance(raw, str):
+    if not isinstance(raw, str) or not _ONE_NUMBER.fullmatch(raw):
         raise ConfigError(f"{where}: expected a value with a unit, e.g. '9 mm'")
     try:
         q = ureg.Quantity(raw)
@@ -67,6 +75,16 @@ def _chords(where: str, raw: object) -> tuple[PitchClass, ...]:
         raise ConfigError(f"{where}: {e}") from e
 
 
+def _count(where: str, raw: object) -> int:
+    try:
+        count = int(str(raw))
+    except ValueError:
+        count = 0
+    if isinstance(raw, bool) or count < 1:
+        raise ConfigError(f"{where}: expected a whole number, e.g. 25")
+    return count
+
+
 def _section[T: (Instrument, Page)](name: str, raw: object, default: T) -> T:
     if raw is None:
         return default
@@ -76,6 +94,12 @@ def _section[T: (Instrument, Page)](name: str, raw: object, default: T) -> T:
     changes: dict[str, Any] = {}
     for key, value in raw.items():
         where = f"{name}.{key}"
+        if key == "lowest_string_length":
+            raise ConfigError(
+                f"{where}: replaced by frame_height (the longest strings) and "
+                "slope_start (from the lowest string to where the frame slopes; "
+                "0 mm for the same geometry)"
+            )
         if key not in known:
             raise ConfigError(
                 f"{where}: unknown key (known: {', '.join(sorted(known))})"
@@ -83,6 +107,8 @@ def _section[T: (Instrument, Page)](name: str, raw: object, default: T) -> T:
         current = getattr(default, key)
         if key == "chords":
             changes[key] = _chords(where, value)
+        elif isinstance(current, int):
+            changes[key] = _count(where, value)
         elif isinstance(current, Pitch):
             try:
                 changes[key] = Pitch.parse(str(value))
@@ -128,6 +154,8 @@ def values(conf: Config) -> dict[str, dict[str, object]]:
 def _written(value: object) -> object:
     if isinstance(value, Pitch):
         return value.name_with_octave
+    if isinstance(value, int):
+        return value
     if isinstance(value, tuple):
         return [_written(v) for v in value]
     if isinstance(value, PitchClass):

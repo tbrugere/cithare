@@ -87,12 +87,12 @@ def draw_sheet[S: cairo.Surface](cr: cairo.Context[S], sheet: Sheet) -> None:
 
     cut = sheet.cut_line()
     if cut is not None:
-        top, bottom = cut
         cr.set_source_rgb(0.2, 0.2, 0.2)
         cr.set_dash([2.0, 1.0])
         cr.set_line_width(0.3)
-        cr.move_to(to_mm(top.x), to_mm(top.y))
-        cr.line_to(to_mm(bottom.x), to_mm(bottom.y))
+        cr.move_to(to_mm(cut[0].x), to_mm(cut[0].y))
+        for point in cut[1:]:
+            cr.line_to(to_mm(point.x), to_mm(point.y))
         cr.stroke()
     cr.restore()
 

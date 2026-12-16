@@ -286,6 +286,8 @@ tard.
 | Note la plus grave | **Do 4** | Les exemples sur Do commencent à la première corde. L'octave n'est **pas vérifiée** |
 | Pente de la paroi | **57° avec l'horizontale** | Les quatre diagonales sont à 33° de la verticale, parallèles à 0,5° près |
 | Longueur de la corde la plus grave | **477 mm** | Déduite : la ligne du milieu de Scarborough Fair coupe le haut de la page à corde la plus à gauche + 117 mm, soit une paroi à 180 mm au-dessus du haut de la feuille sur cette corde (297 + 180). Autres lignes : +114, +120 (tirets) et +143 mm (pointillés) |
+| Nombre de cordes mélodiques | **25** (Do 4 à Do 6) | Jeux de cordes du commerce pour cithare à 6 accords : « 6/25 », 6 accords de 4 cordes et 25 cordes mélodiques |
+| Forme du cadre | horizontal puis en pente | Vu sur des photos : le cadre est horizontal au-dessus des cordes graves avant de descendre. Les 477 mm prolongent la pente jusqu'à la corde la plus grave : c'est la hauteur du cadre si la pente commence sur elle (`slope_start: 0 mm`, le défaut). Sur la vraie forme, la hauteur du cadre est plus faible et la pente commence plus à droite ; seule la ligne de pente est connue par les feuilles A4 (elle passe à 297 mm de haut, 117 mm à droite de Do 4). À mesurer : `frame_height`, `slope_start` |
 
 Vérification du décalage de la découpe avec la corde de départ : par rapport
 à Scarborough Fair (départ sur Do), les diagonales sont décalées de −20 mm
@@ -296,5 +298,5 @@ d'un tracé fait à la main.
 ## Questions ouvertes
 
 - Mesures à faire, pour chaque modèle visé : note la plus grave, écartement,
-  pente de la paroi, longueur de la corde la plus grave. Éventuellement le
-  nombre de cordes de mélodie, qui borne les notes jouables.
+  nombre de cordes, hauteur du cadre (partie horizontale), début de la pente
+  (depuis la corde la plus grave), pente du cadre.

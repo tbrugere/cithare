@@ -85,16 +85,17 @@ class Annealer:
         top: float,
         bottom: float,
         width: float,
-        wall: tuple[float, float],
+        wall: tuple[float, float, float],
         measures: list[tuple[int, int]],
         energy: Energy,
         max_rise: float | None = None,
     ) -> None:
         """`options[i][c]`: boxes of option c of event i, relative to its
         reference point; `ranks[i][c]`: its glyph's rank in the event's
-        preferences (0: preferred); `wall`: the cut line y = a + b x; `measures`:
-        (first event, end) of each measure; `max_rise`: how far above the
-        event before it an event may be, if limited."""
+        preferences (0: preferred); `wall`: the cut line y = max(flat, a +
+        b x), as (flat, a, b); `measures`: (first event, end) of each
+        measure; `max_rise`: how far above the event before it an event may
+        be, if limited."""
         self.xs, self.options, self.ranks = xs, options, ranks
         self.ys, self.choice = list(ys), list(choice)
         self.top, self.bottom, self.width = top, bottom, width
@@ -123,13 +124,13 @@ class Annealer:
     def lowest_y(self, i: int, c: int) -> float | None:
         """Highest allowed y of event i with option c (header, cut line),
         or None if the option leaves the page sideways."""
-        a, b = self.wall
+        flat, a, b = self.wall
         lowest = -math.inf
         for r in self.options[i][c]:
             left, right = r.left + self.xs[i], r.right + self.xs[i]
             if left < 0 or right > self.width:
                 return None
-            lowest = max(lowest, self.top - r.top, a + b * right - r.top)
+            lowest = max(lowest, self.top - r.top, max(flat, a + b * right) - r.top)
         return lowest
 
     def height(self) -> float:

@@ -1,11 +1,11 @@
 """Instrument, page and sheet geometry.
 
 The melody strings are vertical, chromatic, evenly spaced. Their feet line up
-on a horizontal line; their tops end on a slanted wall that goes down to the
-right (higher strings are shorter). The sheet slides under the strings with
-its bottom edge against the feet of the strings, so the score's leftmost
-string fixes its position completely; the wall then crosses the sheet along
-the cut line.
+on a horizontal line; their tops end on the frame, horizontal over the lowest
+strings, then sloping down to the right (higher strings are shorter). The
+sheet slides under the strings with its bottom edge against the feet of the
+strings, so the score's leftmost string fixes its position completely; the
+frame then crosses the sheet along the cut line.
 
 Page coordinates: origin at the top-left corner of the page, x to the right,
 y down. Default values come from the example sheets (see
@@ -16,7 +16,7 @@ instrument.
 import math
 from dataclasses import dataclass, field
 
-from cithare.layout.units import Q_, Angle, Length, degree, mm
+from cithare.layout.units import Q_, Angle, Length, degree, mm, to_mm
 from cithare.music.score import Pitch, PitchClass
 
 
@@ -31,11 +31,18 @@ class Instrument:
     lowest_note: Pitch = Pitch(60)  # C4
     """Pitch of the leftmost (longest) melody string. Octave to check."""
     string_spacing: Length = Q_(9.0, mm)
+    strings: int = 25
+    """Melody strings, chromatic from `lowest_note`."""
+    frame_height: Length = Q_(477.0, mm)
+    """From the feet of the strings to the frame's horizontal part: the
+    length of the longest strings. (The default extends the slope seen on
+    the example sheets, with no horizontal part: to measure.)"""
+    slope_start: Length = Q_(0.0, mm)
+    """Across the strings, from the lowest string to where the frame
+    starts sloping."""
     wall_angle: Angle = Q_(57.0, degree)
-    """Slope of the wall the strings end on, from the horizontal; the wall
-    goes down to the right."""
-    lowest_string_length: Length = Q_(477.0, mm)
-    """From the foot of the lowest string to the wall."""
+    """Slope of the frame's sloping part, from the horizontal; it goes down
+    to the right."""
     chords: tuple[PitchClass, ...] = tuple(
         PitchClass.parse(n) for n in ("C", "G", "D", "A", "E", "F")
     )
@@ -53,9 +60,18 @@ class Instrument:
         return index
 
     def string_length(self, index: int) -> Length:
-        """From the foot of string `index` to the wall."""
-        drop = index * self.string_spacing * math.tan(self.wall_angle.m_as("radian"))
-        return self.lowest_string_length - drop
+        """From the foot of string `index` to the frame."""
+        return self.frame_height - self.drop(index * self.string_spacing)
+
+    def drop(self, from_lowest: Length) -> Length:
+        """How much lower the frame is than its horizontal part, at
+        `from_lowest` across the strings from the lowest one."""
+        past = max(from_lowest - self.slope_start, Q_(0.0, mm))
+        return past * math.tan(self.wall_angle.m_as("radian"))
+
+    @property
+    def highest_note(self) -> Pitch:
+        return self.lowest_note + (self.strings - 1)
 
 
 @dataclass(frozen=True)
@@ -97,45 +113,55 @@ class Sheet:
         return self.string_x(self.instrument.string_index(pitch) - self.shift)
 
     def string_count(self) -> int:
-        """Number of strings that fit on the page."""
+        """Number of strings on the sheet: those that fit on the page, and
+        that the instrument has."""
         free = (self.page.width - self.page.first_string_x) / (
             self.instrument.string_spacing
         )
-        return math.floor(free.m_as("")) + 1
+        on_page = math.floor(free.m_as("")) + 1
+        return max(0, min(on_page, self.instrument.strings - self.shift))
+
+    def _from_lowest(self, x: Length) -> Length:
+        """Across the strings from the instrument's lowest one, at page
+        abscissa `x`."""
+        inst = self.instrument
+        return x - self.page.first_string_x + self.shift * inst.string_spacing
 
     def wall_y(self, x: Length) -> Length:
-        """Ordinate of the wall at abscissa `x` (extended beyond the strings
-        as a straight line)."""
+        """Ordinate of the frame at abscissa `x` (extended beyond the strings,
+        horizontal on the left, straight on the right)."""
         inst = self.instrument
-        from_lowest = x - self.page.first_string_x + self.shift * inst.string_spacing
-        return (
-            self.page.height
-            - inst.lowest_string_length
-            + from_lowest * math.tan(inst.wall_angle.m_as("radian"))
-        )
+        return self.page.height - inst.frame_height + inst.drop(self._from_lowest(x))
 
-    def cut_line(self) -> tuple[Point, Point] | None:
-        """The part of the wall that crosses the page, from left to right,
-        or None if the whole page lies below the wall."""
-        width, height = self.page.width, self.page.height
-        zero = Q_(0.0, mm)
-        y_left = self.wall_y(zero)
-        slope = (self.wall_y(width) - y_left) / width  # dy/dx, positive
-        candidates = [
-            Point(zero, y_left),
-            Point(width, self.wall_y(width)),
-            Point(-y_left / slope, zero),
-            Point((height - y_left) / slope, height),
-        ]
-        eps = Q_(1e-9, mm)
-        inside = sorted(
-            (
-                p
-                for p in candidates
-                if -eps <= p.x <= width + eps and -eps <= p.y <= height + eps
-            ),
-            key=lambda p: p.x.m_as(mm),
+    def wall_mm(self) -> tuple[float, float, float]:
+        """The frame as y = max(flat, a + b x), in mm: (flat, a, b)."""
+        inst = self.instrument
+        flat = to_mm(self.page.height - inst.frame_height)
+        b = math.tan(inst.wall_angle.m_as("radian"))
+        a = flat - b * to_mm(
+            self.page.first_string_x
+            - self.shift * inst.string_spacing
+            + inst.slope_start
         )
-        if len(inside) < 2 or inside[-1].x - inside[0].x < eps:
+        return flat, a, b
+
+    def cut_line(self) -> tuple[Point, ...] | None:
+        """The part of the frame that crosses the page, from left to right
+        (a horizontal part, then a sloping one, or either alone), or None if
+        the whole page lies below the frame."""
+        width, height = to_mm(self.page.width), to_mm(self.page.height)
+        flat, a, b = self.wall_mm()
+        xs = {0.0, width}
+        if b > 0:
+            knee = (flat - a) / b
+            # The knee, and where the slope crosses the top and the bottom.
+            xs |= {knee, *(x for x in (-a / b, (height - a) / b) if x >= knee)}
+        eps = 1e-9
+        points: list[tuple[float, float]] = []
+        for x in sorted(x for x in xs if -eps <= x <= width + eps):
+            y = max(flat, a + b * x)
+            if -eps <= y <= height + eps and (not points or x - points[-1][0] > eps):
+                points.append((x, y))
+        if len(points) < 2:
             return None
-        return inside[0], inside[-1]
+        return tuple(Point(Q_(x, mm), Q_(y, mm)) for x, y in points)
